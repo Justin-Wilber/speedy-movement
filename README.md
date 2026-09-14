@@ -1,0 +1,178 @@
+# Speedy Movement
+
+**A first-person movement sandbox that runs in the browser.** Sprint, slide, mantle, climb walls, wall run, ride zip
+lines, superglide, and chain it all together across a training course, a movement lab, a time trial
+and whatever comes next.
+There is nothing to fight and nothing to collect: the movement is the game.
+
+It is built from scratch in TypeScript on three.js, with no game engine. The movement model is a physics controller
+with every number in one config table, measured against published frame-by-frame data from Source-family movement and
+then tuned into its own faster profile, and it is covered by a headless test suite that drives the real controller at
+30, 60 and 144 frames a second.
+
+---
+
+## Contents
+
+- [Play it](#play-it)
+- [Controls](#controls)
+- [What you can do](#what-you-can-do)
+- [How it works](#how-it-works)
+- [Testing](#testing)
+- [Project layout](#project-layout)
+- [Licence](#licence)
+
+## Play it
+
+### Run it locally, step by step
+
+You need three things installed. Check each in a terminal (PowerShell, Terminal or any shell):
+
+| Tool | Version | Check | Get it |
+| --- | --- | --- | --- |
+| Git | any recent | `git --version` | https://git-scm.com/downloads |
+| Node.js | 20 or newer (LTS) | `node --version` | https://nodejs.org (the LTS installer includes npm) |
+| npm | 10 or newer | `npm --version` | comes with Node.js |
+
+And a desktop browser with WebGL2: Chrome, Edge or Firefox. Chrome is the smoothest, as it delivers raw mouse input.
+
+**1. Get the code**
+
+```bash
+git clone https://github.com/Justin-Wilber/speedy-movement.git
+cd speedy-movement
+```
+
+**2. Install the dependencies** (three.js, Vite, TypeScript, Vitest; about a minute, nothing global)
+
+```bash
+npm install
+```
+
+**3. Start the game**
+
+```bash
+npm run dev
+```
+
+Vite prints a local address, `http://localhost:5173/`. Open it in your browser.
+
+**4. Play**
+
+Click PLAY (or click the page). The game takes the mouse; press **Esc** to get it back and open the menu.
+the start screen and in the Esc menu, and are kept in your browser.
+
+**5. Check it** (optional: what CI runs on every push)
+
+```bash
+npm run typecheck   # the TypeScript compiler in strict mode, no output means no errors
+npm run build       # a production build in dist/
+npm run preview     # serve that build at http://localhost:4173/
+```
+
+**If something goes wrong**
+
+- `npm install` fails on an old Node: run `node --version`; anything under 20, install the current LTS and try again.
+- Port 5173 is taken: `npm run dev -- --port 5180`, then open `http://localhost:5180/`.
+- A black screen: the browser has WebGL turned off or blocked; try Chrome, and check `chrome://gpu` says WebGL2 is
+  hardware accelerated.
+- The mouse is not captured: click inside the page once more; browsers only allow the pointer lock after a click, and
+  not within a second of pressing Esc.
+
+### Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | the game on a local dev server, reloading on save |
+| `npm run build` | type-check, then a static production build in `dist/` |
+| `npm run preview` | serve the production build |
+| `npm run typecheck` | the TypeScript compiler, no output |
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| W A S D | move (always a sprint by default; see Settings) |
+| Space / wheel up | jump; again in the air for the double jump |
+| Ctrl / C | crouch; at speed, slide |
+| Esc | menu and settings |
+
+Scroll down is bound to forward as well: each notch is one press, which is how a scroll-wheel tap-strafe works.
+
+## What you can do
+
+### The moves
+
+| Move | How | What the model does |
+| --- | --- | --- |
+| Sprint | move | ground speed accelerates in three bands by speed (not stance), integrated through the band edges inside a frame so it is identical at any frame rate |
+| Jump | Space | trapezoidal gravity makes the apex exact at any frame rate; coyote time; jump fatigue after a landing; a hop penalty above sprint speed |
+
+Every move names itself as you do it: the feed on the right says SUPERGLIDE, WALLBOUNCE or LURCH, and when something does
+not happen it says why (`NO WALL: look at it (52 deg off, 45 max)`, `SUPERGLIDE MISS: crouch 3 frames after jump`).
+
+## How it works
+
+### The stack
+
+TypeScript (strict) and three.js r170, bundled by Vite. No game engine, no physics library, no runtime dependency but
+three.js. Tests run in Node with Vitest against the same modules the page uses.
+
+### The controller
+
+`src/core/player.ts` is one class with one public step: `update(dt, now, input)`. It takes its time and its input as
+arguments and reads nothing else, which is what lets the tests drive it frame by frame at any frame rate. Inside, it is
+a state machine over ground, air, slide, mantle, climb, zip line and wall run, with collision against axis-aligned
+boxes resolved one axis at a time.
+
+A few decisions carry most of the feel, and each is written up in [docs/adr](docs/adr) with the measurement that
+
+- **One table of numbers.** Every value is in `src/config/movement.json` in Source units (1 hu = 1 inch), converted to
+  metres once in `src/core/movement.ts`. No movement number is typed anywhere else.
+- **Frame-rate independence by construction.** Gravity is integrated trapezoidally, which is exact under constant
+  acceleration, so a jump's apex is the same at 30 fps as at 240. Ground acceleration is integrated through its band
+  edges inside the frame. The slide's speed-dependent friction is solved in closed form instead of stepped (stepping it
+  left a slide 10.6 cm further and 2.1 hu/s faster at 30 fps than at 144).
+- **Collision that cannot be outrun.** A move longer than the body's radius is tested along its way, a radius at a
+  time, so a 0.1 s hitch at a sprint cannot carry the body through a thin wall. A body found inside something is
+  pushed to the nearest free spot found three faces deep, never further than a throw.
+- **Tech that names itself.** The controller reports every named move and every near miss through one callback, with
+  the reason. The HUD's feed, the superglide trainer and the audio all listen to it.
+
+### Rendering and feel
+
+A gradient sky dome with its sun or moon, filmic tone mapping, soft shadows. The camera leans into a slide, into the way you steer in the air; it bobs with the stride and dips and rolls on a landing. None of it moves the aim.
+
+## Testing
+
+```bash
+npm test
+```
+
+The suite drives the real controller headlessly through a scripted input and a fixed-rate clock
+(`tests/helpers/sim.ts`). It checks the model against its own numbers: the time to each acceleration band, the stop,
+the crouch, the jump's apex at four frame rates, the slide's boost, cooldown and closed-form friction against a 100 kHz
+integration.
+
+## Project layout
+
+```
+src/
+  core/        the controller, its numbers, collision, zip lines, jump pads
+  input/       keyboard and mouse (pointer lock, raw input), controller
+  abilities/   the ability slot and cooldown, and what each ability does
+  world/       the sky, the shared look, the lab, the courses, the city
+  game/        the frame loop, the camera's feel, ability effects, the ghost
+  render/      the renderer and its bloom
+  audio/       the synthesised sound
+  ui/          the HUD, the menus, the settings, the superglide trainer
+  config/      every gameplay number, each file with a _note saying why
+public/city/   the city's baked layout
+tests/         the headless suite
+tools/         command-line tools
+docs/          architecture, the movement model, testing, decisions, the roadmap and the devlog
+```
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Fonts (Rajdhani, Inter) are loaded from Google Fonts under the SIL Open Font Licence.

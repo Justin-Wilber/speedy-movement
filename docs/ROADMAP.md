@@ -1,0 +1,16 @@
+# Roadmap
+
+Every shipped milestone, numbered in the order it landed, with its date. The devlog (docs/devlog) has the day-by-day notes; the commits have the detail.
+
+## In progress
+
+| # | Date | Milestone |
+| --- | --- | --- |
+| M1 | 2026-09-14 | Project scaffold: Vite, strict TypeScript, three.js, a frame loop |
+
+## Next
+
+- A replay viewer for the ghost: scrub your best run and watch it from a free camera.
+- Per-room best splits for training, and a medal per room.
+- A third course built round the city's ropes and pads.
+- Touch controls for tablets.
