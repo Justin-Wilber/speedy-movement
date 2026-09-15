@@ -8,6 +8,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | --- | --- | --- |
 | M1 | 2026-09-14 | Project scaffold: Vite, strict TypeScript, three.js, a frame loop |
 | M2 | 2026-09-14 | First-person controller: banded ground acceleration, air strafing, exact jumps, AABB collision |
+| M3 | 2026-09-15 | Headless test harness: the real controller driven at any frame rate |
 
 ## Next
 

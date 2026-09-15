@@ -66,6 +66,7 @@ the start screen and in the Esc menu, and are kept in your browser.
 
 ```bash
 npm run typecheck   # the TypeScript compiler in strict mode, no output means no errors
+npm test            # the headless test suite, every test should pass
 npm run build       # a production build in dist/
 npm run preview     # serve that build at http://localhost:4173/
 ```
@@ -86,6 +87,7 @@ npm run preview     # serve that build at http://localhost:4173/
 | `npm run dev` | the game on a local dev server, reloading on save |
 | `npm run build` | type-check, then a static production build in `dist/` |
 | `npm run preview` | serve the production build |
+| `npm test` | the test suite (Vitest) |
 | `npm run typecheck` | the TypeScript compiler, no output |
 
 ## Controls
