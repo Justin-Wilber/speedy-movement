@@ -330,7 +330,7 @@ export class Player {
     this.updateSprint(now, input, fwd, side);
 
     // ----- jumps -----
-    const coyote = false;
+    const coyote = !this.onGround && now - this.lastGroundAt <= MOVE.jumpGracePeriod;
     if (jumpPressed) {
       if (this.onGround || coyote) this.doJump(now, !this.onGround);
     }
@@ -380,6 +380,30 @@ export class Player {
 
   private doJump(now: number, coyote: boolean): void {
     let height = MOVE.jumpHeight;
+
+    // Jump fatigue: only while the fatigue state is on, and never for a coyote jump. 30% height for 0.15 s after
+    // landing, linear to full by 0.75 s.
+    const sinceLand = now - this.landedAt;
+    const fatigued = this.fatigueOn && !coyote && sinceLand < MOVE.antiMultiJumpTimeMax;
+    if (fatigued) {
+      const t = Math.max(0, (sinceLand - MOVE.antiMultiJumpTimeMin) / (MOVE.antiMultiJumpTimeMax - MOVE.antiMultiJumpTimeMin));
+      const frac = MOVE.antiMultiJumpHeightFrac + (1 - MOVE.antiMultiJumpHeightFrac) * Math.min(1, t);
+      height *= frac;
+      this.tech("JUMP FATIGUE", `${Math.round(frac * 100)}% height`, false);
+    }
+
+    // The hop penalty: leaving the ground within skipTime of landing while ABOVE sprint speed costs up to
+    // skipSpeedReduce, never taking you below sprint speed. The height cut does not stack on jump fatigue: the
+    // measurement is a flat 30% for the whole first 0.15 s, which a stacked 0.75 would have split in two.
+    const hNow = this.hSpeed();
+    if (now - this.landedAt < MOVE.skipTime && hNow > MOVE.sprintSpeed) {
+      const target = Math.max(MOVE.sprintSpeed, hNow - MOVE.skipSpeedReduce);
+      const k = target / hNow;
+      this.vel.x *= k;
+      this.vel.z *= k;
+      if (!fatigued) height *= MOVE.skipJumpHeightFraction;
+      this.tech("HOP PENALTY", `-${Math.round((hNow - target) / HU)} hu/s`, false);
+    }
 
     // A coyote-time jump STACKS on upward momentum you already have. The only way to be rising in coyote time is a zip
     // jump off a rope grabbed from the ground, and that is the superjump: interact, jump, jump, the second jump adding
