@@ -1,0 +1,28 @@
+{
+  "_note": "Default bindings. Keys use KeyboardEvent.code. Mouse buttons are `mouse0` to `mouse4` (0 left, 1 middle, 2 right, 3 and 4 the thumb buttons). The scroll wheel is `wheelup` and `wheeldown`, each notch one press: scroll down is forward, one tap of W a notch, which is how a scroll tap-strafe works; scroll up is jump, the other common movement bind (a stream of presses for hops and superglide timing).",
+  "forward": [
+    "KeyW",
+    "wheeldown"
+  ],
+  "back": [
+    "KeyS"
+  ],
+  "left": [
+    "KeyA"
+  ],
+  "right": [
+    "KeyD"
+  ],
+  "jump": [
+    "Space",
+    "wheelup"
+  ],
+  "crouch": [
+    "ControlLeft",
+    "ControlRight",
+    "KeyC"
+  ],
+  "sprint": [
+    "ShiftLeft"
+  ]
+}

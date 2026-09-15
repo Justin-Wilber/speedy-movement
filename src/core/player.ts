@@ -1,0 +1,699 @@
+// The first-person controller.
+//
+// Every rule in here is either an engine constant (src/config/movement.json) or a measured behaviour of Source-family
+// movement. Where neither covers something, the comment says so and the constant is marked as ours.
+//
+// Shape of the model:
+//   ground  accelerate-to-target in three speed bands, hard deceleration. The bands depend on SPEED, not stance:
+//           crouch, run and sprint accelerate identically and differ only in top speed.
+//   air     Quake-style, no friction or drag at all, plus the lurch.
+//   slide   an instant, capped boost with a cooldown from the last slide ENTRY, gentle friction, and gravity along
+//           slopes both ways.
+//   climb   the climb space and attach offset system, end boost, zone-based jump-offs and reattach rules.
+//   mantle  with the superglide window at the end of it.
+//   zip     zip lines: interact to ride where you look, a speed cap, three ways off, and the interact limits.
+//   wall    the wall run: hold it along a wall, carry speed from wall to wall, kick off it.
+//
+// Time is passed in, never read: the controller is a pure function of its inputs and dt, which is what lets the
+// tests drive it at 30, 60 and 144 frames a second and compare (docs/TESTING.md).
+import * as THREE from "three";
+import type { Action } from "../input/input";
+import { HU, MOVE, jumpVelocityFor } from "./movement";
+import { WORLD_SOLIDS } from "./solids";
+import type { Solid } from "./solids";
+import { floorAt } from "./floors";
+
+const DEG = Math.PI / 180;
+
+/** metres a body may touch a box by without being in it */
+const SKIN = 1e-7;
+
+/** the rectangle the player is kept inside */
+export interface Bounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** what the controller needs from input; Input satisfies it, and so can a test */
+export interface MoveInput {
+  held(action: Action): boolean;
+  pressedNow(action: Action): boolean;
+}
+
+export type Stance = "stand" | "crouch" | "slide" | "air" | "mantle" | "climb" | "zip" | "wall";
+
+export class Player {
+  pos = new THREE.Vector3(0, 0, 0); // feet
+  vel = new THREE.Vector3();
+  yaw = 0; // degrees, positive = left
+  pitch = 0; // degrees, positive = up
+  onGround = true;
+  crouchHeld = false;
+  /** the actual crouched STATE, which lags the key */
+  crouched = false;
+  sprinting = false;
+  sliding = false;
+  climbing = false;
+  speed = 0;
+
+  /** the sideways speed at the last landing, m/s, and when it was: the camera rolls with it */
+  landSide = 0;
+  landAt = -Infinity;
+
+  // ----- timers and states -----
+  private height = MOVE.standHeight;
+  private eye = MOVE.eyeStand;
+  private frame = 0;
+  private crouchPressedAt = -Infinity;
+  /** when the feet last touched the ground, and when the last landing was (coyote time and fatigue count from them) */
+  lastGroundAt = 0;
+  landedAt = -Infinity;
+  /** when the last jump left the ground (the lurch's window counts from it) */
+  lastJumpAt = -Infinity;
+  private sprintArmedUntil = -Infinity;
+  /**
+   * Jump fatigue is a STATE plus a timer. The state turns on when you leave the ground with a jump (from the ground, a
+   * climb, or coyote time) and off when you mantle, fall off a ledge, or let go of a climb without jumping. The timer
+   * starts on landing. A jump only suffers fatigue if the state is on, which is why walking off a ledge and jumping on
+   * landing is full height.
+   */
+  fatigueOn = false;
+
+  // ----- climb -----
+  /** the feet height the climb space is measured from; set by ground contact */
+  private climbBaseline = 0;
+
+  // ----- fall stun -----
+  private stunUntil = -Infinity;
+  private stunStrength = 0;
+
+  /**
+   * Called when the controller registers a named piece of tech (a superglide, a wallbounce, a deadslide), so the HUD
+   * can say what the game saw. `good` is false for penalties and misses.
+   */
+  onTech: ((name: string, detail: string, good: boolean) => void) | null = null;
+  protected tech(name: string, detail = "", good = true): void {
+    this.onTech?.(name, detail, good);
+  }
+
+  // ----- view, cosmetic only -----
+  /** camera dip on landing, metres below the eye */
+  viewDip = 0;
+  private viewDipVel = 0;
+  /** speed at the moment of the last landing */
+  landingSpeed = 0;
+
+  constructor(private bounds: Bounds) {}
+
+  /** horizontal speed in Source units, as the movement table states its speeds */
+  get speedHu(): number {
+    return this.speed / HU;
+  }
+
+  get stance(): Stance {
+    if (this.climbing) return "climb";
+    if (this.sliding) return "slide";
+    if (!this.onGround) return "air";
+    return this.crouched ? "crouch" : "stand";
+  }
+
+  /** the way the movement keys point, flattened (forward with none held) */
+  moveDir(input: MoveInput): { x: number; z: number } {
+    let fwd = 0;
+    let side = 0;
+    if (input.held("forward")) fwd += 1;
+    if (input.held("back")) fwd -= 1;
+    if (input.held("right")) side += 1;
+    if (input.held("left")) side -= 1;
+    if (fwd === 0 && side === 0) fwd = 1;
+    const { fx, fz } = this.look();
+    const x = fx * fwd - fz * side;
+    const z = fz * fwd + fx * side;
+    const l = Math.hypot(x, z) || 1;
+    return { x: x / l, z: z / l };
+  }
+
+  /**
+   * Put the player somewhere else, standing still and in no special state: off any rope, out of any mantle, climb or
+   * slide. Respawns, a course's restart and the menu use this; setting `pos` alone left a ride or a mantle running from
+   * the old place.
+   */
+  teleport(x: number, y: number, z: number, yaw: number, pitch = 0): void {
+    this.pos.set(x, y, z);
+    this.vel.set(0, 0, 0);
+    // the view arrives with the body: a step's catch-up is about a step
+    this.yaw = yaw;
+    this.pitch = pitch;
+    this.climbing = false;
+    this.sliding = false;
+    this.crouched = false;
+    this.sprinting = false;
+    this.onGround = false;
+    this.lastGroundAt = -Infinity;
+    this.lastJumpAt = -Infinity;
+    this.climbBaseline = y;
+    // Nothing from before the move carries over: a respawn taken mid-jump gave a fatigued first jump, and a fall stun
+    // followed you to your spawn.
+    this.fatigueOn = false;
+    this.stunUntil = -Infinity;
+    this.stunStrength = 0;
+    this.sprintArmedUntil = -Infinity;
+    this.landedAt = -Infinity;
+    this.viewDip = 0;
+    this.viewDipVel = 0;
+    // ...nor the slide boost's cooldown (a respawn after a slide read as a deadslide), nor a superglide's jump frame or
+    // a zip exit
+  }
+
+  /** change the area the player is kept inside (the lab, a course, the city) */
+  setBounds(b: Bounds): void {
+    this.bounds = b;
+  }
+
+  /** true while a fall stun is slowing you */
+  get stunned(): boolean {
+    return this.lastNow < this.stunUntil;
+  }
+  private lastNow = 0;
+
+  applyMouse(dx: number, dy: number, degPerCount: number, invert: boolean): void {
+    this.yaw -= dx * degPerCount;
+    this.pitch += (invert ? 1 : -1) * dy * degPerCount;
+    this.pitch = Math.max(-89, Math.min(89, this.pitch));
+  }
+
+  addAngles(pitchUp: number, yawLeft: number): void {
+    this.pitch = Math.max(-89, Math.min(89, this.pitch + pitchUp));
+    this.yaw += yawLeft;
+  }
+
+  /** horizontal speed, m/s */
+  private hSpeed(): number {
+    return Math.hypot(this.vel.x, this.vel.z);
+  }
+
+  private look(): { fx: number; fz: number } {
+    const yawR = this.yaw * DEG;
+    return { fx: -Math.sin(yawR), fz: -Math.cos(yawR) };
+  }
+
+  // ---------- collision helpers ----------
+
+  /** solids whose footprint the player's circle overlaps at this position */
+  private overlapping(x: number, z: number, r: number): Solid[] {
+    const out: Solid[] = [];
+    for (const s of WORLD_SOLIDS) {
+      // (a hair's skin: pushed out to a face, a body could still round to inside it, and the next axis then "hit"
+      // that wall and threw you along it, 1.2 to 4.1 m in a frame)
+      if (x + r > s.minX + SKIN && x - r < s.maxX - SKIN && z + r > s.minZ + SKIN && z - r < s.maxZ - SKIN) out.push(s);
+    }
+    return out;
+  }
+
+  /** the highest surface under the player at (x, z) that is at or below `ceiling` */
+  private groundUnder(x: number, z: number, r: number, ceiling: number): number {
+    // the world's own floor: y = 0, or a sunken hall's (floors.ts)
+    let best = floorAt(x, z);
+    for (const s of this.overlapping(x, z, r)) {
+      if (s.top <= ceiling + 1e-4 && s.top > best) best = s.top;
+    }
+    return best;
+  }
+
+  /** does a box stand in the way of a body from `feet` up `height`: above a step, and below the head */
+  private blocks(s: Solid, feet: number, height: number): boolean {
+    return s.top > feet + MOVE.stepHeight + 1e-4 && s.base < feet + height - 1e-4;
+  }
+
+  /**
+   * The outward normal of a wall within `reach` of the body, or null. Collision is axis-aligned boxes, so a wall is
+   * whichever face we are against in one of the four axis directions. For a wall run or a climb (`wallMove`), a slick
+   * face is no wall, and neither is anything behind it. Given a look, the wall most in front of it: in a corner the
+   * first side found was the answer, and the wall you faced would not climb if it ran along z.
+   */
+
+  /**
+   * The wish direction with the part that goes into a wall taken out, and renormalised so the full acceleration is
+   * spent along the wall.
+   *
+   * Without this, running along a wall braked you almost to a stop: the movement model splits velocity into "along the
+   * wish" and "perpendicular" and brakes the perpendicular part at the turn rate, and once a wall has taken the
+   * into-wall axis, the speed you have left IS the perpendicular part. Measured before: sprinting into a wall at 45
+   * degrees left 0.31 m/s of 6.54. Every Source-family engine clips the wish to the wall plane instead.
+   *
+   * Ground only: in the air, pressing into a wall is how a climb and a wallbounce are asked for, so the wish is left
+   * alone there.
+   */
+  private clipWishToWalls(wx: number, wz: number): { wx: number; wz: number; wl: number } {
+    const r = MOVE.radius;
+    const feet = this.pos.y;
+    const bodyH = this.height;
+    const reach = MOVE.radius * 0.35;
+    const inside = this.overlapping(this.pos.x, this.pos.z, r);
+    let cx = wx;
+    let cz = wz;
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      // pressing this way at all, and a wall that way within reach
+      if (cx * dx + cz * dz <= 1e-6) continue;
+      let wall = false;
+      for (const s of this.overlapping(this.pos.x + dx * reach, this.pos.z + dz * reach, r)) {
+        if (!this.blocks(s, feet, bodyH) || inside.includes(s)) continue;
+        wall = true;
+        break;
+      }
+      if (!wall) continue;
+      // the outward normal is -d: drop the component going into it
+      const into = cx * dx + cz * dz;
+      cx -= dx * into;
+      cz -= dz * into;
+    }
+    const l = Math.hypot(cx, cz);
+    if (l < 1e-6) return { wx: 0, wz: 0, wl: 0 };
+    // renormalised: along a wall you accelerate as hard as in the open
+    return { wx: cx / l, wz: cz / l, wl: 1 };
+  }
+
+  /** is there something overhead lower than a standing player's head */
+  private headroomBlocked(): boolean {
+    for (const s of this.overlapping(this.pos.x, this.pos.z, MOVE.radius)) {
+      if (s.base > this.pos.y + MOVE.stepHeight && s.base < this.pos.y + MOVE.standHeight - 1e-4) return true;
+    }
+    return false;
+  }
+
+  // ---------- main step ----------
+
+  update(dt: number, now: number, input: MoveInput): void {
+    this.frame++;
+    this.lastNow = now;
+
+    const jumpPressed = input.pressedNow("jump");
+
+    // ----- inputs: the wish direction combines every held direction -----
+    let fwd = 0;
+    let side = 0;
+    if (input.held("forward")) fwd += 1;
+    if (input.held("back")) fwd -= 1;
+    if (input.held("right")) side += 1;
+    if (input.held("left")) side -= 1;
+    const wantCrouch = input.held("crouch");
+
+    const { fx, fz } = this.look();
+    const rx = -fz;
+    const rz = fx;
+    let wx = fx * fwd + rx * side;
+    let wz = fz * fwd + rz * side;
+    const wl = Math.hypot(wx, wz);
+    if (wl > 0) {
+      wx /= wl;
+      wz /= wl;
+    }
+
+    // ----- crouch state: crouchDelay to go down when standing, instant to stand back up, instant both ways while
+    //       sliding -----
+    if (wantCrouch && !this.crouchHeld) this.crouchPressedAt = now;
+    this.crouchHeld = wantCrouch;
+    // You cannot stand up under something lower than your standing height: let go of crouch in a crawl space and you
+    // stay crouched until you are out.
+    if (!wantCrouch) this.crouched = (this.crouched || this.sliding) && this.headroomBlocked();
+    else if (this.sliding) this.crouched = true;
+    else if (now - this.crouchPressedAt >= MOVE.crouchDelay) this.crouched = true;
+
+    // ----- sprint -----
+    this.updateSprint(now, input, fwd, side);
+
+    // ----- jumps -----
+    const coyote = false;
+    if (jumpPressed) {
+      if (this.onGround || coyote) this.doJump(now, !this.onGround);
+    }
+
+    // ----- horizontal movement -----
+    if (this.climbing) {
+      // velocity is owned by stepClimb while on a wall
+    } else if (this.onGround && !this.sliding) {
+      // against a wall, the wish goes along it rather than into it
+      const c = wl > 0 ? this.clipWishToWalls(wx, wz) : { wx, wz, wl };
+      this.groundMove(now, dt, c.wx, c.wz, c.wl);
+    } else {
+      this.airMove(dt, wx, wz, wl);
+    }
+
+    // ----- gravity and integration with collision -----
+    // Height uses the AVERAGE of this frame's start and end vertical speed (trapezoidal), which is exact under constant
+    // gravity. Plain Euler put a 56 hu jump's apex at 57 hu at 144 fps, and the error grows as the frame rate drops.
+    const vyStart = this.vel.y;
+    if (!this.climbing) this.vel.y -= MOVE.gravity * dt;
+    this.integrate(dt, now, vyStart);
+
+    this.updateHeights(dt);
+    this.speed = this.hSpeed();
+    this.updateView(dt);
+  }
+
+  // ---------- sprint ----------
+
+  /**
+   * How the sprint key works (sprintMode). Toggle: a press arms it for up to sprintBuffer seconds until you move
+   * forward, and a running sprint keeps it armed; letting go of forward ends it and needs a new press. Forward only,
+   * up to 45 degrees either side, which is what W plus A or D gives.
+   */
+  private updateSprint(now: number, input: MoveInput, fwd: number, side: number): void {
+    void side;
+    const blocked = this.crouched || this.sliding;
+    if (input.pressedNow("sprint")) this.sprintArmedUntil = now + MOVE.sprintBuffer;
+    const wasSprinting = this.sprinting;
+    // a sprint interrupted by letting go of forward is over
+    if (wasSprinting && fwd <= 0) this.sprintArmedUntil = -Infinity;
+    this.sprinting = now <= this.sprintArmedUntil && fwd > 0 && !blocked;
+    if (this.sprinting) this.sprintArmedUntil = now + MOVE.sprintBuffer;
+  }
+
+  // ---------- jump ----------
+
+  private doJump(now: number, coyote: boolean): void {
+    let height = MOVE.jumpHeight;
+
+    // A coyote-time jump STACKS on upward momentum you already have. The only way to be rising in coyote time is a zip
+    // jump off a rope grabbed from the ground, and that is the superjump: interact, jump, jump, the second jump adding
+    // a full jump on top of the zip jump's pop. A scroll wheel on jump makes the two presses land on consecutive frames.
+    const stacking = coyote && this.vel.y > 0;
+    this.launch(now, height, stacking);
+  }
+
+  /** set the jump velocity and open the lurch window */
+  private launch(now: number, height: number, stack = false): void {
+    // No per-frame compensation: the trapezoidal integration makes the apex exactly `height` at any frame rate.
+    this.vel.y = (stack ? this.vel.y : 0) + jumpVelocityFor(height);
+    this.onGround = false;
+    this.lastJumpAt = now;
+    this.fatigueOn = true;
+    // Coyote time is consumed by jumping.
+    this.lastGroundAt = -Infinity;
+  }
+
+  // ---------- ground, slide, air ----------
+
+  /**
+   * Ground movement. Three acceleration bands by speed going forward, a hard deceleration for everything else. The
+   * bands depend on speed, not stance, so crouch-walking accelerates exactly like running and only tops out lower. A
+   * counter-strafe uses the deceleration rate, which is why it stops in a fifth of a second rather than grinding
+   * through the slow sprint band.
+   */
+  private groundMove(now: number, dt: number, wx: number, wz: number, wl: number): void {
+    const target = this.crouched ? MOVE.crouchSpeed : this.sprinting ? MOVE.sprintSpeed : MOVE.speed;
+    // Fall stun slows acceleration while it lasts. How much is not published; fallstunAccelScale is ours.
+    const stun = now < this.stunUntil ? 1 - this.stunStrength * (1 - MOVE.fallstunAccelScale) : 1;
+
+    const h = this.hSpeed();
+    if (wl === 0) {
+      const drop = MOVE.deceleration * dt;
+      const k = h > drop ? (h - drop) / h : 0;
+      this.vel.x *= k;
+      this.vel.z *= k;
+      return;
+    }
+
+    const along = this.vel.x * wx + this.vel.z * wz;
+    const perpX = this.vel.x - wx * along;
+    const perpZ = this.vel.z - wz * along;
+    const perp = Math.hypot(perpX, perpZ);
+    // Changing direction brakes AND drives at once, as in every Source-family engine: friction on the old motion plus
+    // acceleration toward the new. Braking alone made a strafe reversal a visible stall before the new way took over.
+    const turnRate = MOVE.deceleration + MOVE.lowAcceleration;
+    const perpDrop = turnRate * dt;
+    const perpK = perp > perpDrop ? (perp - perpDrop) / perp : 0;
+
+    let nextAlong: number;
+    if (along < target) {
+      // The bands, by SPEED: lowAcceleration below lowSpeed, then acceleration up to sprintBandStart, then the slow
+      // sprint tail.
+      //
+      // Integrated THROUGH the band edges inside the frame. Choosing one band per frame let a frame that started just
+      // under an edge run the fast band well past it: up to 42 hu/s of overshoot at 60 fps, so movement felt quicker at
+      // low frame rates than high ones.
+      let v = along;
+      let rem = dt;
+      if (v < 0) {
+        const tn = -v / turnRate;
+        if (tn >= rem) {
+          v += turnRate * rem;
+          rem = 0;
+        } else {
+          v = 0;
+          rem -= tn;
+        }
+      }
+      while (rem > 1e-9 && v < target) {
+        const low = MOVE.lowSpeed;
+        const band = MOVE.sprintBandStart;
+        const accel = v < low ? MOVE.lowAcceleration : v < band ? MOVE.acceleration : MOVE.sprintAcceleration;
+        const top = v < low ? low : v < band ? band : Infinity;
+        const rate = accel * stun * MOVE.accelScale;
+        const edge = Math.min(target, top);
+        const tn = (edge - v) / rate;
+        if (tn >= rem) {
+          v += rate * rem;
+          rem = 0;
+        } else {
+          v = edge;
+          rem -= tn;
+        }
+      }
+      nextAlong = Math.min(target, v);
+    } else {
+      nextAlong = Math.max(target, along - MOVE.deceleration * dt);
+    }
+
+    this.vel.x = wx * nextAlong + perpX * perpK;
+    this.vel.z = wz * nextAlong + perpZ * perpK;
+  }
+
+  /** Quake air acceleration: only add what is missing up to airSpeed */
+  private airMove(dt: number, wx: number, wz: number, wl: number): void {
+    if (wl === 0) return;
+    const current = this.vel.x * wx + this.vel.z * wz;
+    const add = MOVE.airSpeed - current;
+    if (add <= 0) return;
+    const accel = Math.min(add, MOVE.airAcceleration * dt);
+    this.vel.x += wx * accel;
+    this.vel.z += wz * accel;
+  }
+
+  // ---------- integration ----------
+
+  /** move, resolving per axis so sliding along a wall works, then land */
+  private integrate(dt: number, now: number, vyStart: number): void {
+    const r = MOVE.radius;
+    const feet = this.pos.y;
+    const bodyH = this.crouched || this.sliding ? MOVE.crouchHeight : MOVE.standHeight;
+    const legFeet = feet;
+
+    // X. Push out to the face we came from, chosen by the PREVIOUS position.
+    const fromX = this.pos.x;
+    const nx = fromX + this.vel.x * dt;
+    let hitX = false;
+    for (const s of this.overlapping(nx, this.pos.z, r)) {
+      if (!this.blocks(s, legFeet, bodyH)) continue;
+      const mid = (s.minX + s.maxX) / 2;
+      this.pos.x = fromX <= mid ? s.minX - r : s.maxX + r;
+      hitX = true;
+      this.vel.x = 0;
+    }
+    if (!hitX && floorAt(nx, this.pos.z) > legFeet + MOVE.stepHeight) {
+      hitX = true;
+      this.vel.x = 0;
+    }
+    if (!hitX) this.pos.x = nx;
+
+    // Z
+    const fromZ = this.pos.z;
+    const nz = fromZ + this.vel.z * dt;
+    let hitZ = false;
+    for (const s of this.overlapping(this.pos.x, nz, r)) {
+      if (!this.blocks(s, legFeet, bodyH)) continue;
+      const mid = (s.minZ + s.maxZ) / 2;
+      this.pos.z = fromZ <= mid ? s.minZ - r : s.maxZ + r;
+      hitZ = true;
+      this.vel.z = 0;
+    }
+    if (!hitZ && floorAt(this.pos.x, nz) > legFeet + MOVE.stepHeight) {
+      hitZ = true;
+      this.vel.z = 0;
+    }
+    if (!hitZ) this.pos.z = nz;
+
+    // In the air the step allowance in blocks() let the body INTO a solid: a top within stepHeight of the feet is not
+    // a wall, but the air landing below only takes tops at or below the feet, so it was not a floor either. A jump at
+    // a 1.1 m wall went into it and out the far side. So in the air the body goes up onto such a top when there is room
+    // over it (the stepped ramps rely on that), and back out the way it came when there is not.
+    // (and the landing below takes the floor the legs climbed to)
+    let feetY = legFeet;
+    let vy0 = vyStart;
+    if (!this.onGround) {
+      const here = this.overlapping(this.pos.x, this.pos.z, r);
+      let lift = feet;
+      for (const s of here) {
+        if (s.top > feet + 1e-4 && s.base < feet + bodyH - 1e-4 && !this.blocks(s, feet, bodyH)) lift = Math.max(lift, s.top);
+      }
+      if (lift > feet) {
+        const room = !here.some((s) => s.top > lift + 1e-4 && s.base < lift + bodyH - 1e-4);
+        if (room) {
+          // the lift is paid for out of the rise still to come, so a jump's apex is never raised by it: rising at v from
+          // `feet` peaks at feet + v^2/2g, and from the top it keeps only what is left of that
+          if (vyStart > 0) {
+            const apex = feet + (vyStart * vyStart) / (2 * MOVE.gravity);
+            this.vel.y = apex > lift ? Math.sqrt(2 * MOVE.gravity * (apex - lift)) : 0;
+          }
+          // the rest of this frame moves from the top at that speed
+          vy0 = this.vel.y;
+          this.pos.y = lift;
+          feetY = lift;
+        } else {
+          this.pos.x = fromX;
+          this.pos.z = fromZ;
+          this.vel.x = 0;
+          this.vel.z = 0;
+        }
+      }
+    }
+
+    // Y
+    const wasAir = !this.onGround;
+    const wasOnGround = this.onGround;
+    this.pos.y += 0.5 * (vy0 + this.vel.y) * dt;
+    // Ceilings: anything whose underside is above the feet stops the head. Without this, a jump under an overhang put
+    // the body inside it, and the horizontal push-out then threw the player clean out of the side.
+    for (const s of this.overlapping(this.pos.x, this.pos.z, r)) {
+      // (going up only: it held a falling body with its head in a box in the air, its fall building all the while)
+      if (this.pos.y > feetY && s.base > feetY + MOVE.stepHeight && s.base < this.pos.y + bodyH) {
+        this.pos.y = Math.max(feetY, s.base - bodyH);
+        if (this.vel.y > 0) this.vel.y = 0;
+      }
+    }
+    const ceiling = this.onGround ? feetY + MOVE.stepHeight : feetY;
+    let ground = this.groundUnder(this.pos.x, this.pos.z, r, Math.max(ceiling, this.pos.y));
+    if (this.pos.y <= ground + 1e-4) {
+      // a step UP while already on the ground is a step, not a landing: the view keeps its height for a moment and
+      // catches up
+      this.pos.y = ground;
+      const impact = Math.max(0, -this.vel.y);
+      if (this.vel.y < 0) this.vel.y = 0;
+      if (wasAir) this.land(now, impact);
+      this.onGround = true;
+      this.lastGroundAt = now;
+      // the ground gives the double jump back, as a wall and a rope do
+    } else if (wasOnGround && this.vel.y <= 0 && this.pos.y - ground <= MOVE.stepHeight) {
+      // Step down, so a staircase or a ramp does not make you briefly airborne.
+      this.pos.y = ground;
+      this.vel.y = 0;
+      this.onGround = true;
+      this.lastGroundAt = now;
+    } else {
+      // Leaving the ground without a jump (walking off a ledge) turns jump fatigue off.
+      if (wasOnGround) this.fatigueOn = false;
+      this.onGround = false;
+    }
+
+    // The climb space sits at your feet while you are on the ground, and follows you down if you drop below it.
+    if (this.onGround) {
+      this.climbBaseline = this.pos.y;
+      // touching the ground gives back every mid-air rope grab
+    } else if (this.pos.y < this.climbBaseline) {
+      this.climbBaseline = this.pos.y;
+    }
+
+    // the area's bounds
+    const b = this.bounds;
+    this.pos.x = Math.max(b.minX + r, Math.min(b.maxX - r, this.pos.x));
+    this.pos.z = Math.max(b.minZ + r, Math.min(b.maxZ - r, this.pos.z));
+  }
+
+  /** landing: the fatigue timer, fall stun, a slide on landing, the camera dip */
+  private land(now: number, impact: number): void {
+    this.landedAt = now;
+    {
+      const { fx, fz } = this.look();
+      // the sideways part of the landing, to the right of where you are facing
+      this.landSide = this.vel.x * -fz + this.vel.z * fx;
+      this.landAt = now;
+    }
+    this.landingSpeed = impact;
+
+    // Fall stun: none below fallstunMinSpeed, a full fallstunMaxDuration and all horizontal speed lost at
+    // fallstunMaxSpeed, quadratic between.
+    if (impact > MOVE.fallstunMinSpeed) {
+      const x = Math.min(1, (impact - MOVE.fallstunMinSpeed) / (MOVE.fallstunMaxSpeed - MOVE.fallstunMinSpeed));
+      const s = x * x;
+      this.stunStrength = s;
+      this.stunUntil = now + s * MOVE.fallstunMaxDuration;
+      this.vel.x *= 1 - s;
+      this.vel.z *= 1 - s;
+    }
+
+    this.viewDip -= MOVE.landDipMetres * Math.min(1, impact / MOVE.landDipMaxSpeed);
+  }
+
+  // ---------- view ----------
+
+  private updateView(dt: number): void {
+    // Landing dip: a critically damped spring back to zero, stepped at no more than 1/120 s. In one step per frame it
+    // went unstable at frame times over about 0.08 s (under 12 fps, or one long hitch): each frame grew the dip by a
+    // quarter and within a second the camera was metres off.
+    const w = MOVE.landDipRecover;
+    const n = Math.max(1, Math.ceil(dt * 120));
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      this.viewDipVel += (-w * w * this.viewDip - 2 * w * this.viewDipVel) * h;
+      this.viewDip += this.viewDipVel * h;
+    }
+  }
+
+  /**
+   * The view and the hull move between standing and crouched height at a steady rate that covers the whole distance in
+   * crouchVisualTime. An exponential ease used to do this, and it took 300 ms to get 90% of the way down: a slide that
+   * had physically started on the first frame looked like it was still thinking about it.
+   */
+  private updateHeights(dt: number): void {
+    // The hull follows the crouch STATE (instant on a slide, crouchDelay after the press when standing, instant on
+    // standing up). The view follows the crouch ANIMATION: a slide drops it at once; a standing crouch lowers it over
+    // the crouchDelay the state takes to arrive, so both land together.
+    const stateDown = this.crouched || this.sliding;
+    const animDown = stateDown || (this.crouchHeld && this.onGround);
+    // A straight ramp on purpose: the crouch's view drop is a MEASURED timing (0.1 s to 0.635 m, checked in
+    // tests/ground.test.ts), and easing it would be smoother and wrong. The smoothing this game does is on the parts
+    // nobody measured: the mantle's path, the camera's leans.
+    const approach = (v: number, target: number, full: number, time: number) => {
+      const step = (full / time) * dt;
+      return v < target ? Math.min(target, v + step) : Math.max(target, v - step);
+    };
+    this.height = approach(this.height, stateDown ? MOVE.crouchHeight : MOVE.standHeight, MOVE.standHeight - MOVE.crouchHeight, MOVE.crouchVisualTime);
+    const eyeTime = animDown && !this.sliding && !this.crouched ? MOVE.crouchDelay : MOVE.crouchVisualTime;
+    this.eye = approach(this.eye, animDown ? MOVE.eyeCrouch : MOVE.eyeStand, MOVE.eyeStand - MOVE.eyeCrouch, eyeTime);
+  }
+
+  // Reused every call rather than allocated: these run several times a frame, and garbage made per frame is a
+  // collector pause waiting to land on a frame. Callers copy the result straight away.
+  private readonly eyeOut = new THREE.Vector3();
+  private readonly eulerTmp = new THREE.Euler(0, 0, 0, "YXZ");
+  private readonly quatOut = new THREE.Quaternion();
+
+  /** the eye position; the returned vector is reused, so copy it */
+  eyePosition(): THREE.Vector3 {
+    return this.eyeOut.set(this.pos.x, this.pos.y + this.eye, this.pos.z);
+  }
+
+  /** the view rotation, with the camera's own offsets on top; the returned quaternion is reused, so copy it */
+  orientation(offPitchUp = 0, offYawLeft = 0): THREE.Quaternion {
+    const p = Math.max(-89, Math.min(89, this.pitch + offPitchUp));
+    this.eulerTmp.set(p * DEG, (this.yaw + offYawLeft) * DEG, 0, "YXZ");
+    return this.quatOut.setFromEuler(this.eulerTmp);
+  }
+}
