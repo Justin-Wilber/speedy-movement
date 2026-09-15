@@ -61,7 +61,7 @@ export class Input {
     // Mouse movement. `pointerrawupdate` delivers each report as the mouse sends it, where `mousemove` is batched and
     // handed over once a frame, so with it the frame reads movement that arrived after the batch. Chrome has it on
     // secure pages (localhost counts); elsewhere, mousemove.
-    const raw = false;
+    const raw = "onpointerrawupdate" in window;
     const onMove = (e: MouseEvent) => {
       if (!this.locked) return;
       this.dx += e.movementX;
@@ -134,7 +134,7 @@ export class Input {
   async lock(): Promise<void> {
     const el = this.el as HTMLElement & { requestPointerLock: (opts?: { unadjustedMovement?: boolean }) => Promise<void> | void };
     try {
-      await el.requestPointerLock();
+      await el.requestPointerLock({ unadjustedMovement: true });
     } catch {
       try {
         await el.requestPointerLock();
