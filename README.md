@@ -155,6 +155,7 @@ The suite drives the real controller headlessly through a scripted input and a f
 (`tests/helpers/sim.ts`). It checks the model against its own numbers: the time to each acceleration band, the stop,
 the crouch, the jump's apex at four frame rates, the slide's boost, cooldown and closed-form friction against a 100 kHz
 integration.
+GitHub Actions type-checks, tests and builds every push.
 
 ## Project layout
 
