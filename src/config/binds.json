@@ -24,5 +24,8 @@
   ],
   "sprint": [
     "ShiftLeft"
+  ],
+  "interact": [
+    "KeyE"
   ]
 }

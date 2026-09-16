@@ -10,3 +10,4 @@ All notable changes. Versions follow semantic versioning.
 - Slide: boost, cooldown, slopes, slide jump, frame-rate-exact friction
 - Mantle
 - Wall climb and wallbounce zones
+- Zip lines and ropes

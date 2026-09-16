@@ -12,6 +12,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M4 | 2026-09-15 | Slide: boost, cooldown, slopes, slide jump, frame-rate-exact friction |
 | M5 | 2026-09-15 | Mantle |
 | M6 | 2026-09-15 | Wall climb and wallbounce zones |
+| M7 | 2026-09-15 | Zip lines and ropes |
 
 ## Next
 

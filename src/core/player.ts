@@ -23,6 +23,7 @@ import { slideDecay } from "./movement";
 import { WORLD_SOLIDS } from "./solids";
 import type { Solid } from "./solids";
 import { floorAt } from "./floors";
+import { ZIPLINES, type Zipline } from "./traversal";
 
 const DEG = Math.PI / 180;
 
@@ -66,6 +67,38 @@ interface Mantle {
 interface WallNormal {
   nx: number;
   nz: number;
+}
+
+/** a zip line ride in progress */
+interface ZipRide {
+  line: Zipline;
+  len: number;
+  /** unit vector from a to b */
+  dx: number;
+  dy: number;
+  dz: number;
+  /** metres from a */
+  s: number;
+  /** +1 rides toward b, -1 toward a */
+  sign: 1 | -1;
+  /** m/s along the ride direction */
+  speed: number;
+  max: number;
+  /** steeper than ziplineSteepDeg: jump off in any direction */
+  steep: boolean;
+  mountedAt: number;
+  /** where you were against the hang point at the grab, pulled in to zero */
+  offX: number;
+  offY: number;
+  offZ: number;
+  pullTime: number;
+  climbReset: boolean;
+}
+
+/** a zip line in reach and in view, and where on it you would grab */
+interface ZipTarget {
+  line: Zipline;
+  s: number;
 }
 
 export class Player {
@@ -122,6 +155,15 @@ export class Player {
   private stunUntil = -Infinity;
   private stunStrength = 0;
 
+  // ----- zip line -----
+  private zip: ZipRide | null = null;
+  private zipExitAt = -Infinity;
+  /** mid-air grabs used since you last touched the ground or mantled */
+  zipAirUses = 0;
+  private zipRegenAt = 0;
+  /** a zip line is in reach and in view: the HUD shows the interact prompt */
+  zipPrompt = false;
+
   /**
    * Called when the controller registers a named piece of tech (a superglide, a wallbounce, a deadslide), so the HUD
    * can say what the game saw. `good` is false for penalties and misses.
@@ -154,11 +196,17 @@ export class Player {
   }
 
   get stance(): Stance {
+    if (this.zip) return "zip";
     if (this.mantle) return "mantle";
     if (this.climbing) return "climb";
     if (this.sliding) return "slide";
     if (!this.onGround) return "air";
     return this.crouched ? "crouch" : "stand";
+  }
+
+  /** riding a zip line */
+  get onZip(): boolean {
+    return this.zip !== null;
   }
 
   /** in a mantle right now */
@@ -193,6 +241,7 @@ export class Player {
     // the view arrives with the body: a step's catch-up is about a step
     this.yaw = yaw;
     this.pitch = pitch;
+    this.zip = null;
     this.mantle = null;
     this.climbing = false;
     this.climbNormal = null;
@@ -203,6 +252,7 @@ export class Player {
     this.lastGroundAt = -Infinity;
     this.lastJumpAt = -Infinity;
     this.climbBaseline = y;
+    this.zipAirUses = 0;
     // Nothing from before the move carries over: a respawn taken mid-jump gave a fatigued first jump, and a fall stun
     // followed you to your spawn.
     this.fatigueOn = false;
@@ -218,6 +268,7 @@ export class Player {
     // ...nor the slide boost's cooldown (a respawn after a slide read as a deadslide), nor a superglide's jump frame or
     // a zip exit
     this.lastSlideEnterAt = -Infinity;
+    this.zipExitAt = -Infinity;
   }
 
   /** change the area the player is kept inside (the lab, a course, the city) */
@@ -383,6 +434,16 @@ export class Player {
     const jumpPressed = input.pressedNow("jump");
     const crouchPressed = input.pressedNow("crouch");
 
+    if (this.zip) {
+      this.zipPrompt = false;
+      this.stepZip(now, dt, input, jumpPressed, crouchPressed);
+      this.updateHeights(dt);
+      this.speed = this.hSpeed();
+      this.descentRate = 0;
+      this.updateView(dt);
+      return;
+    }
+
     if (this.mantle) {
       if (this.mantle) {
         this.stepMantle(now);
@@ -411,6 +472,22 @@ export class Player {
     if (wl > 0) {
       wx /= wl;
       wz /= wl;
+    }
+
+    // ----- zip line grab -----
+    // One mid-air grab comes back after ziplineInteractRegen seconds off a rope, however you spent them.
+    if (this.zipAirUses > 0 && now - this.zipRegenAt >= MOVE.ziplineInteractRegen) {
+      this.zipAirUses--;
+      this.zipRegenAt = now;
+    }
+    const zipTarget = this.findZip();
+    this.zipPrompt = zipTarget !== null;
+    if (zipTarget && input.pressedNow("interact")) {
+      this.mountZip(now, zipTarget);
+      this.updateHeights(dt);
+      this.speed = this.hSpeed();
+      this.updateView(dt);
+      return;
     }
 
     // ----- crouch state: crouchDelay to go down when standing, instant to stand back up, instant both ways while
@@ -580,6 +657,7 @@ export class Player {
     // jump off a rope grabbed from the ground, and that is the superjump: interact, jump, jump, the second jump adding
     // a full jump on top of the zip jump's pop. A scroll wheel on jump makes the two presses land on consecutive frames.
     const stacking = coyote && this.vel.y > 0;
+    if (stacking && now - this.zipExitAt < MOVE.jumpGracePeriod) this.tech("SUPERJUMP", `+${Math.round(height / HU)} hu on the zip jump`);
     this.launch(now, height, stacking);
   }
 
@@ -855,6 +933,235 @@ export class Player {
     this.climbBaseline = this.pos.y;
     // mantling turns jump fatigue off, and gives back every mid-air rope grab
     this.fatigueOn = false;
+    this.zipAirUses = 0;
+  }
+
+  // ---------- zip line ----------
+
+  /**
+   * The zip line you would grab if you pressed interact now, or null. It has to be within reach of your hands and in
+   * view: within 35 degrees of where you face on the ground, 90 in the air, or anywhere in the air if you look steeply
+   * up or down (though not down while jump fatigue is on). Not within useZiplineCooldown of leaving one, and not a
+   * fourth time in the air.
+   */
+  private findZip(): ZipTarget | null {
+    if (ZIPLINES.length === 0) return null;
+    if (this.mantle) return null;
+    if (this.lastNow - this.zipExitAt < MOVE.useZiplineCooldown) return null;
+    if (!this.onGround && this.zipAirUses >= MOVE.ziplineMaxAirInteracts) return null;
+    const hx = this.pos.x;
+    const hy = this.pos.y + MOVE.ziplineHang;
+    const hz = this.pos.z;
+    const { fx, fz } = this.look();
+    const lookLimit = Math.cos((this.onGround ? MOVE.ziplineGroundLookDeg : MOVE.ziplineAirLookDeg) * DEG);
+    const steepLook = !this.onGround && (this.pitch >= MOVE.ziplineAirPitchDeg || (this.pitch <= -MOVE.ziplineAirPitchDeg && !this.fatigueOn));
+    let best: ZipTarget | null = null;
+    let bestD = Infinity;
+    for (const line of ZIPLINES) {
+      const abx = line.b.x - line.a.x;
+      const aby = line.b.y - line.a.y;
+      const abz = line.b.z - line.a.z;
+      const len2 = abx * abx + aby * aby + abz * abz;
+      const t = Math.max(0, Math.min(1, ((hx - line.a.x) * abx + (hy - line.a.y) * aby + (hz - line.a.z) * abz) / len2));
+      const px = line.a.x + abx * t;
+      const py = line.a.y + aby * t;
+      const pz = line.a.z + abz * t;
+      const d = Math.hypot(px - hx, py - hy, pz - hz);
+      if (d > MOVE.ziplineReach || d >= bestD) continue;
+      // Right under or beside it, where no direction is "toward" it, any facing will do.
+      const tx = px - this.pos.x;
+      const tz = pz - this.pos.z;
+      const hd = Math.hypot(tx, tz);
+      if (hd > 0.45 && (fx * tx + fz * tz) / hd < lookLimit && !steepLook) continue;
+      best = { line, s: t * Math.sqrt(len2) };
+      bestD = d;
+    }
+    return best;
+  }
+
+  /** the feet hanging from the rope at s metres from a */
+  private hangAt(z: ZipRide, s: number, out: THREE.Vector3): THREE.Vector3 {
+    const a = z.line.a;
+    return out.set(a.x + z.dx * s, a.y + z.dy * s - MOVE.ziplineHang, a.z + z.dz * s);
+  }
+
+  /**
+   * Grab the zip line. You ride it the way you are looking, except near a pole, where it takes you away from the pole.
+   * Momentum already going along it is kept up to its top speed. You are pulled onto the rope over a moment.
+   */
+  private mountZip(now: number, target: ZipTarget): void {
+    const { line, s } = target;
+    // a rope gives the double jump back, as the ground and a wall do, and a wall run ends on it
+    const abx = line.b.x - line.a.x;
+    const aby = line.b.y - line.a.y;
+    const abz = line.b.z - line.a.z;
+    const len = Math.hypot(abx, aby, abz);
+    const dx = abx / len;
+    const dy = aby / len;
+    const dz = abz / len;
+    const slopeDeg = Math.asin(Math.min(1, Math.abs(dy))) / DEG;
+    const steep = slopeDeg > MOVE.ziplineSteepDeg;
+    // the near-vertical ropes have their own, lower top speed
+    const max = slopeDeg > 75 ? MOVE.ziplineVerticalSpeed : MOVE.ziplineSpeed;
+
+    const cp = Math.cos(this.pitch * DEG);
+    const { fx, fz } = this.look();
+    const lookAlong = fx * cp * dx + Math.sin(this.pitch * DEG) * dy + fz * cp * dz;
+    let sign: 1 | -1 = lookAlong >= 0 ? 1 : -1;
+    if (s < MOVE.ziplinePoleZone) sign = 1;
+    else if (s > len - MOVE.ziplinePoleZone) sign = -1;
+
+    const along = (this.vel.x * dx + this.vel.y * dy + this.vel.z * dz) * sign;
+    const ride: ZipRide = { line, len, dx, dy, dz, s, sign, speed: Math.max(0, Math.min(max, along)), max, steep, mountedAt: now, offX: 0, offY: 0, offZ: 0, pullTime: 0, climbReset: false };
+    const hang = this.hangAt(ride, s, new THREE.Vector3());
+    ride.offX = this.pos.x - hang.x;
+    ride.offY = this.pos.y - hang.y;
+    ride.offZ = this.pos.z - hang.z;
+    ride.pullTime = MOVE.ziplinePullTime * Math.min(1, Math.hypot(ride.offX, ride.offY, ride.offZ) / MOVE.ziplineReach);
+
+    if (!this.onGround) this.zipAirUses++;
+    this.zip = ride;
+    this.onGround = false;
+    this.climbing = false;
+    this.climbNormal = null;
+    this.endSlide();
+    this.crouched = false;
+    this.sprinting = false;
+    this.zipPrompt = false;
+    this.vel.set(dx * sign * ride.speed, dy * sign * ride.speed, dz * sign * ride.speed);
+  }
+
+  private stepZip(now: number, dt: number, input: MoveInput, jumpPressed: boolean, crouchPressed: boolean): void {
+    const z = this.zip!;
+    const since = now - z.mountedAt;
+    // Riding mountZiplineTime resets the climb space, so you can climb or wallbounce straight out of a ride.
+    if (!z.climbReset && since >= MOVE.mountZiplineTime) {
+      z.climbReset = true;
+      this.climbBaseline = this.pos.y;
+      this.lastAttachY = Infinity;
+      this.lastAttachNormal = null;
+    }
+
+    let fwd = 0;
+    let side = 0;
+    if (input.held("forward")) fwd += 1;
+    if (input.held("back")) fwd -= 1;
+    if (input.held("right")) side += 1;
+    if (input.held("left")) side -= 1;
+    const { fx, fz } = this.look();
+    let wx = fx * fwd - fz * side;
+    let wz = fz * fwd + fx * side;
+    const wl = Math.hypot(wx, wz);
+    if (wl > 0) {
+      wx /= wl;
+      wz /= wl;
+    } else {
+      wx = fx;
+      wz = fz;
+    }
+
+    if (jumpPressed) {
+      this.zipJump(z, wx, wz);
+      return;
+    }
+    if (crouchPressed) {
+      this.zipCrouch(z, fx, fz);
+      return;
+    }
+
+    const accel = since < MOVE.mountZiplineTime ? MOVE.ziplineJumpOnAcceleration : MOVE.ziplineAcceleration;
+    z.speed = Math.min(z.max, z.speed + accel * dt);
+    z.s += z.sign * z.speed * dt;
+    const atEnd = z.s <= 0 || z.s >= z.len;
+    z.s = Math.max(0, Math.min(z.len, z.s));
+
+    const prevX = this.pos.x;
+    const prevY = this.pos.y;
+    const prevZ = this.pos.z;
+    this.hangAt(z, z.s, this.pos);
+    const pull = z.pullTime > 0 ? Math.max(0, 1 - since / z.pullTime) : 0;
+    if (pull > 0) {
+      const k = pull * pull;
+      this.pos.x += z.offX * k;
+      this.pos.y += z.offY * k;
+      this.pos.z += z.offZ * k;
+    }
+    this.vel.set(z.dx * z.sign * z.speed, z.dy * z.sign * z.speed, z.dz * z.sign * z.speed);
+
+    // Hitting geometry throws you off. How much speed a graze keeps is not published; half is ours.
+    if (pull === 0) {
+      for (const s of this.overlapping(this.pos.x, this.pos.z, MOVE.radius)) {
+        if (!this.blocks(s, this.pos.y, MOVE.standHeight)) continue;
+        this.pos.set(prevX, prevY, prevZ);
+        this.vel.multiplyScalar(0.5);
+        this.leaveZip(now);
+        return;
+      }
+    }
+
+    if (atEnd) this.zipEnd(now, z, fx, fz);
+  }
+
+  /** leave the rope, whichever way; starts the re-grab cooldown and the regen clock */
+  private leaveZip(now: number): void {
+    this.zip = null;
+    this.zipExitAt = now;
+    this.zipRegenAt = now;
+    this.onGround = false;
+  }
+
+  private capHorizontal(max: number): void {
+    const h = this.hSpeed();
+    if (h > max) {
+      this.vel.x *= max / h;
+      this.vel.z *= max / h;
+    }
+  }
+
+  /**
+   * Zip jump: off with slight forward and upward momentum. Steeper than ziplineSteepDeg you go whichever way you steer
+   * (or look); shallower, along the rope. It is not a jump: no jump fatigue, and no lurch window.
+   */
+  private zipJump(z: ZipRide, wx: number, wz: number): void {
+    const damp = MOVE.ziplineJumpOffDampScale;
+    const vy = this.vel.y * damp;
+    const pop = jumpVelocityFor(MOVE.ziplineJumpPop);
+    if (z.steep) {
+      this.vel.x = wx * MOVE.ziplineJumpOffSpeed;
+      this.vel.z = wz * MOVE.ziplineJumpOffSpeed;
+      this.vel.y = Math.max(vy, pop);
+    } else {
+      this.vel.x *= damp;
+      this.vel.z *= damp;
+      this.vel.y = Math.max(vy, 0) + pop;
+    }
+    this.capHorizontal(MOVE.ziplineExitManualMax);
+    this.vel.y = Math.min(this.vel.y, MOVE.ziplineExitManualMax);
+    this.leaveZip(this.lastNow);
+    this.tech("ZIP JUMP", `${Math.round(this.hSpeed() / HU)} hu/s`);
+  }
+
+  /** Zip crouch: drop off with the rope's forward momentum and no pop. */
+  private zipCrouch(z: ZipRide, fx: number, fz: number): void {
+    if (z.steep) {
+      this.vel.x = fx * MOVE.ziplineSteepExitPush;
+      this.vel.z = fz * MOVE.ziplineSteepExitPush;
+    }
+    this.capHorizontal(MOVE.ziplineExitManualMax);
+    this.vel.y = Math.max(-MOVE.ziplineExitManualMax, Math.min(this.vel.y, MOVE.ziplineExitManualMax));
+    this.leaveZip(this.lastNow);
+    this.tech("ZIP CROUCH", `${Math.round(this.hSpeed() / HU)} hu/s`);
+  }
+
+  /** The end of the rope throws you off at up to ziplineExitEndMax. At the top of a steep rope it puts you onto the floor you rode up to. */
+  private zipEnd(now: number, z: ZipRide, fx: number, fz: number): void {
+    if (z.steep && z.dy * z.sign > 0) {
+      this.vel.set(fx * MOVE.ziplineSteepExitPush, jumpVelocityFor(MOVE.ziplineJumpPop), fz * MOVE.ziplineSteepExitPush);
+    } else {
+      const v = this.vel.length();
+      if (v > MOVE.ziplineExitEndMax) this.vel.multiplyScalar(MOVE.ziplineExitEndMax / v);
+    }
+    this.leaveZip(now);
   }
 
   // ---------- ground, slide, air ----------
@@ -1105,6 +1412,7 @@ export class Player {
       this.lastAttachY = Infinity;
       this.lastAttachNormal = null;
       // touching the ground gives back every mid-air rope grab
+      this.zipAirUses = 0;
     } else if (this.pos.y < this.climbBaseline) {
       this.climbBaseline = this.pos.y;
     }

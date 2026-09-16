@@ -1,9 +1,11 @@
 // A headless harness for the controller: a world of boxes, a scripted input, and a clock. The controller takes its
 // time and inputs as arguments, so a test can drive it frame by frame at any frame rate and read exact numbers back.
+import * as THREE from "three";
 import { Player, type MoveInput } from "../../src/core/player";
 import type { Action } from "../../src/input/input";
 import { WORLD_SOLIDS, solidFrom } from "../../src/core/solids";
 import { FLOORS } from "../../src/core/floors";
+import { ZIPLINES } from "../../src/core/traversal";
 import { HU } from "../../src/core/movement";
 
 /** metres from Source units, for expectations written in the config's own units */
@@ -44,7 +46,13 @@ export class Script implements MoveInput {
 export function world(boxes: Array<[number, number, number, number, number, number, boolean?]> = []): void {
   WORLD_SOLIDS.length = 0;
   FLOORS.length = 0;
+  ZIPLINES.length = 0;
   for (const [a, b, c, d, e, f, slick] of boxes) WORLD_SOLIDS.push(solidFrom(a, b, c, d, e, f, slick));
+}
+
+/** a rope from a to b */
+export function rope(a: [number, number, number], b: [number, number, number]): void {
+  ZIPLINES.push({ a: new THREE.Vector3(...a), b: new THREE.Vector3(...b) });
 }
 
 export const OPEN = { minX: -5000, maxX: 5000, minZ: -5000, maxZ: 5000 };

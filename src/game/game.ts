@@ -7,6 +7,8 @@ import { Input, currentBinds, bindName, type Action } from "../input/input";
 import { Renderer } from "../render/renderer";
 import { WORLD_SOLIDS } from "../core/solids";
 import { solidFrom } from "../core/solids";
+import { MOVE } from "../core/movement";
+import { ZIPLINES } from "../core/traversal";
 
 const DEG = Math.PI / 180;
 
@@ -58,6 +60,7 @@ export class Game {
       this.scene.add(m);
       WORLD_SOLIDS.push(solidFrom(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 0, h));
     }
+    ZIPLINES.push({ a: new THREE.Vector3(-10, MOVE.ziplineHang + 6, -30), b: new THREE.Vector3(-10, MOVE.ziplineHang + 0.4, 10) });
     this.player.teleport(0, 0, 0, 0);
   }
 
