@@ -71,6 +71,14 @@ export const MOVE = {
   slideFovScale: raw.slideFovScale,
   slideFovLerpTime: raw.slideFovLerpTime,
 
+  // mantle
+  mantleHeight: m(raw.mantleHeight),
+  mantleDurationBelow: raw.mantleDurationBelow,
+  mantleDurationLevel: raw.mantleDurationLevel,
+  mantleDurationAbove: raw.mantleDurationAbove,
+  mantleDurationHigh: raw.mantleDurationHigh,
+  mantleInputDot: raw.mantleInputDot,
+
   // fall stun: landing SPEEDS equivalent to free falls of these heights
   fallstunMinSpeed: Math.sqrt(2 * m(raw.gravity) * m(raw.fallstunMinHeight)),
   fallstunMaxSpeed: Math.sqrt(2 * m(raw.gravity) * m(raw.fallstunMaxHeight)),

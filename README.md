@@ -110,6 +110,7 @@ Scroll down is bound to forward as well: each notch is one press, which is how a
 | Sprint | move | ground speed accelerates in three bands by speed (not stance), integrated through the band edges inside a frame so it is identical at any frame rate |
 | Jump | Space | trapezoidal gravity makes the apex exact at any frame rate; coyote time; jump fatigue after a landing; a hop penalty above sprint speed |
 | Slide | crouch at speed | an instant boost capped at a top speed, once per cooldown; friction in closed form; steerable; gravity along slopes both ways |
+| Mantle | jump at a ledge | four durations by height, on an eased path, carrying some of your speed over the top |
 
 Every move names itself as you do it: the feed on the right says SUPERGLIDE, WALLBOUNCE or LURCH, and when something does
 not happen it says why (`NO WALL: look at it (52 deg off, 45 max)`, `SUPERGLIDE MISS: crouch 3 frames after jump`).
@@ -155,7 +156,7 @@ npm test
 The suite drives the real controller headlessly through a scripted input and a fixed-rate clock
 (`tests/helpers/sim.ts`). It checks the model against its own numbers: the time to each acceleration band, the stop,
 the crouch, the jump's apex at four frame rates, the slide's boost, cooldown and closed-form friction against a 100 kHz
-integration.
+integration, the mantle and its refusals.
 GitHub Actions type-checks, tests and builds every push.
 
 ## Project layout

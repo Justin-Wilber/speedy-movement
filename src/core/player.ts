@@ -45,6 +45,24 @@ export interface MoveInput {
 
 export type Stance = "stand" | "crouch" | "slide" | "air" | "mantle" | "climb" | "zip" | "wall";
 
+interface Mantle {
+  fromX: number;
+  fromY: number;
+  fromZ: number;
+  toX: number;
+  toY: number;
+  toZ: number;
+  started: number;
+  duration: number;
+  /** sprinting into (or during) the mantle opens the full superglide window */
+  sprint: boolean;
+  /** the way you were facing, which a superglide launches you along */
+  dirX: number;
+  dirZ: number;
+  /** how fast you were going when you reached the ledge, for the exit to carry */
+  entry: number;
+}
+
 export class Player {
   pos = new THREE.Vector3(0, 0, 0); // feet
   vel = new THREE.Vector3();
@@ -76,6 +94,7 @@ export class Player {
   private slideBoosted = false;
   /** when the last jump left the ground (the lurch's window counts from it) */
   lastJumpAt = -Infinity;
+  private mantle: Mantle | null = null;
   private sprintArmedUntil = -Infinity;
   /**
    * Jump fatigue is a STATE plus a timer. The state turns on when you leave the ground with a jump (from the ground, a
@@ -125,10 +144,16 @@ export class Player {
   }
 
   get stance(): Stance {
+    if (this.mantle) return "mantle";
     if (this.climbing) return "climb";
     if (this.sliding) return "slide";
     if (!this.onGround) return "air";
     return this.crouched ? "crouch" : "stand";
+  }
+
+  /** in a mantle right now */
+  get mantling(): boolean {
+    return this.mantle !== null;
   }
 
   /** the way the movement keys point, flattened (forward with none held) */
@@ -158,6 +183,7 @@ export class Player {
     // the view arrives with the body: a step's catch-up is about a step
     this.yaw = yaw;
     this.pitch = pitch;
+    this.mantle = null;
     this.climbing = false;
     this.sliding = false;
     this.crouched = false;
@@ -313,6 +339,16 @@ export class Player {
 
     const jumpPressed = input.pressedNow("jump");
 
+    if (this.mantle) {
+      if (this.mantle) {
+        this.stepMantle(now);
+        this.updateHeights(dt);
+        this.speed = 0;
+        this.updateView(dt);
+        return;
+      }
+    }
+
     // ----- inputs: the wish direction combines every held direction -----
     let fwd = 0;
     let side = 0;
@@ -381,6 +417,9 @@ export class Player {
     const vyStart = this.vel.y;
     if (!this.climbing) this.vel.y -= MOVE.gravity * dt;
     this.integrate(dt, now, vyStart);
+
+    // ----- auto mantle when pressed into a ledge in the air -----
+    if (!this.onGround && !this.climbing && this.vel.y < 1.0) this.tryMantle(now, wx, wz, wl);
 
     this.updateHeights(dt);
     this.speed = this.hSpeed();
@@ -494,6 +533,91 @@ export class Player {
     this.fatigueOn = true;
     // Coyote time is consumed by jumping.
     this.lastGroundAt = -Infinity;
+  }
+
+  // ---------- mantle ----------
+
+  /**
+   * Look for a ledge ahead: its top above the step height but within mantleHeight, room to stand, and the movement
+   * input pointing at it within 50 degrees either side.
+   */
+  private tryMantle(now: number, wx: number, wz: number, wl: number): boolean {
+    if (this.mantle || this.sliding || wl === 0) return false;
+    const { fx, fz } = this.look();
+    if (wx * fx + wz * fz < MOVE.mantleInputDot) return false;
+    const r = MOVE.radius;
+    const feet = this.pos.y;
+    const px = this.pos.x + fx * (r + 0.35);
+    const pz = this.pos.z + fz * (r + 0.35);
+    let ledge = -Infinity;
+    for (const s of this.overlapping(px, pz, r * 0.6)) {
+      if (s.top > feet + MOVE.stepHeight && s.top <= feet + MOVE.mantleHeight && s.top > ledge) ledge = s.top;
+    }
+    if (ledge === -Infinity) return false;
+    for (const s of this.overlapping(px, pz, r * 0.6)) {
+      if (s.top > ledge + 1e-4 && s.base < ledge + MOVE.crouchHeight) return false;
+    }
+    const rise = ledge - feet;
+    const duration =
+      rise > MOVE.mantleHeight * 0.75 ? MOVE.mantleDurationHigh : rise > MOVE.mantleHeight * 0.5 ? MOVE.mantleDurationAbove : rise > MOVE.mantleHeight * 0.25 ? MOVE.mantleDurationLevel : MOVE.mantleDurationBelow;
+    // the landing spot must be supported and clear, since a mantle runs with collision off
+    const toX = this.pos.x + fx * (r + 0.55);
+    const toZ = this.pos.z + fz * (r + 0.55);
+    let supported = false;
+    // (0.9 of the body: it can end 4 cm inside a wall, which the push-out takes straight back, and the full width would
+    // shut every window a body just fits through)
+    for (const s of this.overlapping(toX, toZ, r * 0.9)) {
+      if (Math.abs(s.top - ledge) < 0.02) supported = true;
+      if (s.top > ledge + 1e-4 && s.base < ledge + MOVE.standHeight) return false;
+    }
+    if (!supported) return false;
+    // (nor over the edge of the play area, with the body's width: it ended there and the next frame snapped you back)
+    const b = this.bounds;
+    if (toX < b.minX + r || toX > b.maxX - r || toZ < b.minZ + r || toZ > b.maxZ - r) return false;
+    this.mantle = {
+      fromX: this.pos.x,
+      fromY: feet,
+      fromZ: this.pos.z,
+      toX,
+      toY: ledge,
+      toZ,
+      started: now,
+      duration,
+      sprint: this.sprinting || this.hSpeed() > MOVE.speed * 1.02,
+      dirX: fx,
+      dirZ: fz,
+      entry: this.hSpeed(),
+    };
+    this.vel.set(0, 0, 0);
+    this.endSlide();
+    return true;
+  }
+
+  private stepMantle(now: number): void {
+    const mt = this.mantle!;
+    const t = Math.min(1, (now - mt.started) / mt.duration);
+    // Absolute interpolation from the START pose, so the result does not depend on frame rate.
+    const up = Math.min(1, t / 0.65);
+    const fwd = Math.max(0, Math.min(1, (t - 0.35) / 0.65));
+    this.pos.y = mt.fromY + (mt.toY - mt.fromY) * up;
+    this.pos.x = mt.fromX + (mt.toX - mt.fromX) * fwd;
+    this.pos.z = mt.fromZ + (mt.toZ - mt.fromZ) * fwd;
+    if (t >= 1) this.finishMantle(now);
+  }
+
+  private finishMantle(now: number): void {
+    const mt = this.mantle!;
+    this.pos.set(mt.toX, mt.toY, mt.toZ);
+    this.vel.set(0, 0, 0);
+    this.mantle = null;
+    // a glide that ends on a ledge is a landing
+    // a jump pressed in this mantle's window must not count for the next one
+    this.onGround = true;
+    this.lastGroundAt = now;
+    this.landedAt = now;
+    this.climbBaseline = this.pos.y;
+    // mantling turns jump fatigue off, and gives back every mid-air rope grab
+    this.fatigueOn = false;
   }
 
   // ---------- ground, slide, air ----------
@@ -809,7 +933,7 @@ export class Player {
     // standing up). The view follows the crouch ANIMATION: a slide drops it at once; a standing crouch lowers it over
     // the crouchDelay the state takes to arrive, so both land together.
     const stateDown = this.crouched || this.sliding;
-    const animDown = stateDown || (this.crouchHeld && this.onGround);
+    const animDown = stateDown || (this.crouchHeld && this.onGround && !this.mantle);
     // A straight ramp on purpose: the crouch's view drop is a MEASURED timing (0.1 s to 0.635 m, checked in
     // tests/ground.test.ts), and easing it would be smoother and wrong. The smoothing this game does is on the parts
     // nobody measured: the mantle's path, the camera's leans.
