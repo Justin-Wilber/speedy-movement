@@ -2,7 +2,7 @@
 
 Every shipped milestone, numbered in the order it landed, with its date. The devlog (docs/devlog) has the day-by-day notes; the commits have the detail.
 
-## In progress
+## v0.1.0 (2026-09-15)
 
 | # | Date | Milestone |
 | --- | --- | --- |
