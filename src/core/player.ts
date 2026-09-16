@@ -19,6 +19,7 @@
 import * as THREE from "three";
 import type { Action } from "../input/input";
 import { HU, MOVE, jumpVelocityFor } from "./movement";
+import { slideDecay } from "./movement";
 import { WORLD_SOLIDS } from "./solids";
 import type { Solid } from "./solids";
 import { floorAt } from "./floors";
@@ -70,6 +71,9 @@ export class Player {
   /** when the feet last touched the ground, and when the last landing was (coyote time and fatigue count from them) */
   lastGroundAt = 0;
   landedAt = -Infinity;
+  private slideStartedAt = -Infinity;
+  private lastSlideEnterAt = -Infinity;
+  private slideBoosted = false;
   /** when the last jump left the ground (the lurch's window counts from it) */
   lastJumpAt = -Infinity;
   private sprintArmedUntil = -Infinity;
@@ -99,11 +103,19 @@ export class Player {
   }
 
   // ----- view, cosmetic only -----
+  /** FOV kick while sliding, as a fraction added to 1 (slideFovScale) */
+  slideFov = 0;
   /** camera dip on landing, metres below the eye */
   viewDip = 0;
   private viewDipVel = 0;
   /** speed at the moment of the last landing */
   landingSpeed = 0;
+  /**
+   * How fast the feet descended across the PREVIOUS frame, m/s, positive going down. slideMove runs before integrate,
+   * so a same-frame drop is always zero; this is measured across the last frame instead.
+   */
+  private descentRate = 0;
+  private prevY = 0;
 
   constructor(private bounds: Bounds) {}
 
@@ -163,8 +175,12 @@ export class Player {
     this.landedAt = -Infinity;
     this.viewDip = 0;
     this.viewDipVel = 0;
+    this.slideFov = 0;
+    this.descentRate = 0;
+    this.prevY = y;
     // ...nor the slide boost's cooldown (a respawn after a slide read as a deadslide), nor a superglide's jump frame or
     // a zip exit
+    this.lastSlideEnterAt = -Infinity;
   }
 
   /** change the area the player is kept inside (the lab, a course, the city) */
@@ -293,6 +309,7 @@ export class Player {
   update(dt: number, now: number, input: MoveInput): void {
     this.frame++;
     this.lastNow = now;
+    this.prevY = this.pos.y;
 
     const jumpPressed = input.pressedNow("jump");
 
@@ -329,6 +346,15 @@ export class Player {
     // ----- sprint -----
     this.updateSprint(now, input, fwd, side);
 
+    // ----- slide start on the ground -----
+    const h = this.hSpeed();
+    if (!this.sliding && wantCrouch && this.onGround && h >= MOVE.slideRequiredStartSpeed) {
+      const vLen = Math.max(1e-6, h);
+      const dot = wl > 0 ? (this.vel.x / vLen) * wx + (this.vel.z / vLen) * wz : 1;
+      if (dot >= MOVE.slideMaxAngleDot) this.startSlide(now, h);
+    }
+    if (this.sliding && (!wantCrouch || !this.onGround)) this.endSlide();
+
     // ----- jumps -----
     const coyote = !this.onGround && now - this.lastGroundAt <= MOVE.jumpGracePeriod;
     if (jumpPressed) {
@@ -342,6 +368,9 @@ export class Player {
       // against a wall, the wish goes along it rather than into it
       const c = wl > 0 ? this.clipWishToWalls(wx, wz) : { wx, wz, wl };
       this.groundMove(now, dt, c.wx, c.wz, c.wl);
+    } else if (this.sliding) {
+      const c = wl > 0 ? this.clipWishToWalls(wx, wz) : { wx, wz, wl };
+      this.slideMove(dt, c.wx, c.wz, c.wl);
     } else {
       this.airMove(dt, wx, wz, wl);
     }
@@ -355,6 +384,7 @@ export class Player {
 
     this.updateHeights(dt);
     this.speed = this.hSpeed();
+    this.descentRate = dt > 1e-6 ? (this.prevY - this.pos.y) / dt : 0;
     this.updateView(dt);
   }
 
@@ -376,10 +406,33 @@ export class Player {
     if (this.sprinting) this.sprintArmedUntil = now + MOVE.sprintBuffer;
   }
 
+  // ---------- slide ----------
+
+  private startSlide(now: number, h: number): void {
+    this.sliding = true;
+    this.crouched = true;
+    this.slideStartedAt = now;
+    // The boost cooldown runs from the last slide ENTRY, boosted or not.
+    this.slideBoosted = now - this.lastSlideEnterAt >= MOVE.slideBoostCooldown;
+    this.lastSlideEnterAt = now;
+    if (this.slideBoosted) {
+      const boosted = Math.min(h + MOVE.slideSpeedBoost, MOVE.slideSpeedBoostCap);
+      if (h > 1e-6 && boosted > h) {
+        const k = boosted / h;
+        this.vel.x *= k;
+        this.vel.z *= k;
+      }
+    }
+  }
+
+  private endSlide(): void {
+    this.sliding = false;
+  }
+
   // ---------- jump ----------
 
   private doJump(now: number, coyote: boolean): void {
-    let height = MOVE.jumpHeight;
+    let height = this.sliding ? MOVE.slideJumpHeight : MOVE.jumpHeight;
 
     // Jump fatigue: only while the fatigue state is on, and never for a coyote jump. 30% height for 0.15 s after
     // landing, linear to full by 0.75 s.
@@ -390,6 +443,26 @@ export class Player {
       const frac = MOVE.antiMultiJumpHeightFrac + (1 - MOVE.antiMultiJumpHeightFrac) * Math.min(1, t);
       height *= frac;
       this.tech("JUMP FATIGUE", `${Math.round(frac * 100)}% height`, false);
+    }
+
+    if (this.sliding) {
+      // A slide jump only carries the slide speed if the slide got its boost AND you jump below slideMaxJumpSpeed or
+      // at least slideJumpGraceTime in. Otherwise it is a deadslide: you jump, but the slide speed does not come with you.
+      const h = this.hSpeed();
+      const inTime = now - this.slideStartedAt >= MOVE.slideJumpGraceTime;
+      const slowEnough = h <= MOVE.slideMaxJumpSpeed;
+      if (!this.slideBoosted || (!inTime && !slowEnough)) {
+        const cap = Math.min(h, MOVE.sprintSpeed);
+        const k = cap / Math.max(1e-6, h);
+        this.vel.x *= k;
+        this.vel.z *= k;
+        if (cap < h - 1e-3) {
+          this.tech("DEADSLIDE", this.slideBoosted ? `jumped too early: wait ${MOVE.slideJumpGraceTime} s` : `no slide boost (${MOVE.slideBoostCooldown} s cooldown)`, false);
+        }
+      } else {
+        this.tech("SLIDE JUMP", `${Math.round(h / HU)} hu/s`);
+      }
+      this.endSlide();
     }
 
     // The hop penalty: leaving the ground within skipTime of landing while ABOVE sprint speed costs up to
@@ -498,6 +571,45 @@ export class Player {
 
     this.vel.x = wx * nextAlong + perpX * perpK;
     this.vel.z = wz * nextAlong + perpZ * perpK;
+  }
+
+  /**
+   * Slide: gentle friction, a little steering, pushing against it stops it fast, and gravity along the slope in BOTH
+   * directions: downhill reduces the decay and can reverse it, uphill adds to it.
+   */
+  private slideMove(dt: number, wx: number, wz: number, wl: number): void {
+    const h = this.hSpeed();
+    if (h < 1e-6) {
+      this.endSlide();
+      return;
+    }
+    // Fitted to two measured slide timings (movement.json `_slide`), and taken as the closed form of that decay rather
+    // than one Euler step of it, so a slide is the same slide at 30 frames a second as at 144. Pushing against it is a
+    // flat rate, where one step and the closed form are the same thing.
+    let stopping = false;
+    if (wl > 0) {
+      const dot = (this.vel.x / h) * wx + (this.vel.z / h) * wz;
+      if (dot < -0.3) stopping = true;
+    }
+    const next = stopping ? Math.max(0, h - MOVE.slideWantToStopDecel * dt) : slideDecay(h, dt);
+    const k = next / h;
+    this.vel.x *= k;
+    this.vel.z *= k;
+    if (wl > 0) {
+      this.vel.x += wx * MOVE.slideAccel * dt;
+      this.vel.z += wz * MOVE.slideAccel * dt;
+    }
+    // g sin(theta), where sin(theta) is the rate of height change over the speed. descentRate is positive going down
+    // and negative going up.
+    if (Math.abs(this.descentRate) > 1e-4) {
+      const speedNow = Math.max(this.hSpeed(), 1e-3);
+      const gain = MOVE.gravity * (this.descentRate / speedNow) * MOVE.slideSlopeAccelScale * dt;
+      const after = Math.max(0, Math.min(this.hSpeed() + gain, MOVE.slideSlopeMaxSpeed));
+      const kk = after / speedNow;
+      this.vel.x *= kk;
+      this.vel.z *= kk;
+    }
+    if (this.hSpeed() < MOVE.slideStopSpeed) this.endSlide();
   }
 
   /** Quake air acceleration: only add what is missing up to airSpeed */
@@ -662,12 +774,19 @@ export class Player {
       this.vel.z *= 1 - s;
     }
 
+    // A slide on landing needs slideRequiredStartSpeedAir across AND slideRequiredFallSpeedAir downward.
+    if (this.crouchHeld && this.hSpeed() >= MOVE.slideRequiredStartSpeedAir && impact >= MOVE.slideRequiredFallSpeedAir) {
+      this.startSlide(now, this.hSpeed());
+    }
+
     this.viewDip -= MOVE.landDipMetres * Math.min(1, impact / MOVE.landDipMaxSpeed);
   }
 
   // ---------- view ----------
 
   private updateView(dt: number): void {
+    const targetSlideFov = this.sliding ? MOVE.slideFovScale - 1 : 0;
+    this.slideFov += (targetSlideFov - this.slideFov) * Math.min(1, dt / MOVE.slideFovLerpTime);
     // Landing dip: a critically damped spring back to zero, stepped at no more than 1/120 s. In one step per frame it
     // went unstable at frame times over about 0.08 s (under 12 fps, or one long hitch): each frame grew the dip by a
     // quarter and within a second the camera was metres off.

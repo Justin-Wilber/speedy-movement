@@ -109,6 +109,7 @@ Scroll down is bound to forward as well: each notch is one press, which is how a
 | --- | --- | --- |
 | Sprint | move | ground speed accelerates in three bands by speed (not stance), integrated through the band edges inside a frame so it is identical at any frame rate |
 | Jump | Space | trapezoidal gravity makes the apex exact at any frame rate; coyote time; jump fatigue after a landing; a hop penalty above sprint speed |
+| Slide | crouch at speed | an instant boost capped at a top speed, once per cooldown; friction in closed form; steerable; gravity along slopes both ways |
 
 Every move names itself as you do it: the feed on the right says SUPERGLIDE, WALLBOUNCE or LURCH, and when something does
 not happen it says why (`NO WALL: look at it (52 deg off, 45 max)`, `SUPERGLIDE MISS: crouch 3 frames after jump`).
