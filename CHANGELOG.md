@@ -9,3 +9,4 @@ All notable changes. Versions follow semantic versioning.
 - Headless test harness: the real controller driven at any frame rate
 - Slide: boost, cooldown, slopes, slide jump, frame-rate-exact friction
 - Mantle
+- Wall climb and wallbounce zones

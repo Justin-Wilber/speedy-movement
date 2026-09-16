@@ -111,6 +111,8 @@ Scroll down is bound to forward as well: each notch is one press, which is how a
 | Jump | Space | trapezoidal gravity makes the apex exact at any frame rate; coyote time; jump fatigue after a landing; a hop penalty above sprint speed |
 | Slide | crouch at speed | an instant boost capped at a top speed, once per cooldown; friction in closed form; steerable; gravity along slopes both ways |
 | Mantle | jump at a ledge | four durations by height, on an eased path, carrying some of your speed over the top |
+| Wall climb | run or jump at a wall and hold forward | a climb space measured from where you left the ground and an attach offset; leave it with a jump |
+| Wallbounce | jump off a climb low on the wall | three zones by height: a mini-bounce, a wallbounce (more height the lower you are), a plain push |
 
 Every move names itself as you do it: the feed on the right says SUPERGLIDE, WALLBOUNCE or LURCH, and when something does
 not happen it says why (`NO WALL: look at it (52 deg off, 45 max)`, `SUPERGLIDE MISS: crouch 3 frames after jump`).
@@ -156,7 +158,7 @@ npm test
 The suite drives the real controller headlessly through a scripted input and a fixed-rate clock
 (`tests/helpers/sim.ts`). It checks the model against its own numbers: the time to each acceleration band, the stop,
 the crouch, the jump's apex at four frame rates, the slide's boost, cooldown and closed-form friction against a 100 kHz
-integration, the mantle and its refusals.
+integration, the mantle and its refusals, the climb's reach and its zones.
 GitHub Actions type-checks, tests and builds every push.
 
 ## Project layout

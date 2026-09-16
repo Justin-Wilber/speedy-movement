@@ -63,6 +63,11 @@ interface Mantle {
   entry: number;
 }
 
+interface WallNormal {
+  nx: number;
+  nz: number;
+}
+
 export class Player {
   pos = new THREE.Vector3(0, 0, 0); // feet
   vel = new THREE.Vector3();
@@ -107,6 +112,11 @@ export class Player {
   // ----- climb -----
   /** the feet height the climb space is measured from; set by ground contact */
   private climbBaseline = 0;
+  private climbNormal: WallNormal | null = null;
+  private attachY = 0;
+  private attachedAt = -Infinity;
+  private lastAttachY = Infinity;
+  private lastAttachNormal: WallNormal | null = null;
 
   // ----- fall stun -----
   private stunUntil = -Infinity;
@@ -185,6 +195,7 @@ export class Player {
     this.pitch = pitch;
     this.mantle = null;
     this.climbing = false;
+    this.climbNormal = null;
     this.sliding = false;
     this.crouched = false;
     this.sprinting = false;
@@ -275,6 +286,38 @@ export class Player {
    * face is no wall, and neither is anything behind it. Given a look, the wall most in front of it: in a corner the
    * first side found was the answer, and the wall you faced would not climb if it ran along z.
    */
+  private wallNear(reach: number, wallMove = false, look: { fx: number; fz: number } | null = null): WallNormal | null {
+    const r = MOVE.radius;
+    const feet = this.pos.y;
+    const bodyH = this.height;
+    const inside = this.overlapping(this.pos.x, this.pos.z, r);
+    let best: WallNormal | null = null;
+    let most = -Infinity;
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      let wall = false;
+      let slick = false;
+      for (const s of this.overlapping(this.pos.x + dx * reach, this.pos.z + dz * reach, r)) {
+        if (!this.blocks(s, feet, bodyH)) continue;
+        if (inside.includes(s)) continue;
+        if (s.slick) slick = true;
+        else wall = true;
+      }
+      if (wallMove && slick) continue;
+      if (!wall && !slick) continue;
+      if (!look) return { nx: -dx, nz: -dz };
+      const facing = look.fx * dx + look.fz * dz;
+      if (facing > most) {
+        most = facing;
+        best = { nx: -dx, nz: -dz };
+      }
+    }
+    return best;
+  }
 
   /**
    * The wish direction with the part that goes into a wall taken out, and renormalised so the full acceleration is
@@ -338,6 +381,7 @@ export class Player {
     this.prevY = this.pos.y;
 
     const jumpPressed = input.pressedNow("jump");
+    const crouchPressed = input.pressedNow("crouch");
 
     if (this.mantle) {
       if (this.mantle) {
@@ -394,8 +438,15 @@ export class Player {
     // ----- jumps -----
     const coyote = !this.onGround && now - this.lastGroundAt <= MOVE.jumpGracePeriod;
     if (jumpPressed) {
-      if (this.onGround || coyote) this.doJump(now, !this.onGround);
+      if (this.climbing) this.climbJump(now, wx, wz, wl, crouchPressed);
+      else if (this.onGround || coyote) this.doJump(now, !this.onGround);
+      // a jump pressed in the air at a wall you are not on: say why not
+      else if (!this.mantle) this.explainNoAttach(wx, wz, wl);
     }
+
+    // ----- climb -----
+    if (!this.climbing) this.tryAttach(now, wx, wz, wl);
+    if (this.climbing) this.stepClimb(now, dt, fwd, wx, wz, wl, crouchPressed);
 
     // ----- horizontal movement -----
     if (this.climbing) {
@@ -417,6 +468,14 @@ export class Player {
     const vyStart = this.vel.y;
     if (!this.climbing) this.vel.y -= MOVE.gravity * dt;
     this.integrate(dt, now, vyStart);
+
+    // Non-upward climbing has a timer: after climbNonUpwardTime, anything slower than climbUpwardThreshold upward
+    // drops you off. Read after collision: a ceiling zeroes the climb speed in integrate(), and checked before it,
+    // stepClimb's own acceleration had already put it back over the line, so a climb under an overhang never let go
+    // below 240 fps.
+    if (this.climbing && now - this.attachedAt >= MOVE.climbNonUpwardTime && this.vel.y < MOVE.climbUpwardThreshold) {
+      this.detach(MOVE.climbDetachPenalty);
+    }
 
     // ----- auto mantle when pressed into a ledge in the air -----
     if (!this.onGround && !this.climbing && this.vel.y < 1.0) this.tryMantle(now, wx, wz, wl);
@@ -533,6 +592,184 @@ export class Player {
     this.fatigueOn = true;
     // Coyote time is consumed by jumping.
     this.lastGroundAt = -Infinity;
+  }
+
+  // ---------- climb ----------
+
+  /**
+   * Attach to a wall. You must already be off the ground, face the wall within 45.57 degrees, be pushing into it (input
+   * or momentum), and be inside the climb space. After letting go you cannot reattach to the same wall until you drop
+   * below your previous attach point.
+   */
+  private tryAttach(now: number, wx: number, wz: number, wl: number): void {
+    if (this.climbing || this.mantle || this.sliding) return;
+    if (this.onGround) return;
+    // on the ground, the climb's space is measured from where you stand
+    if (this.onGround) this.climbBaseline = this.pos.y;
+    const { fx, fz } = this.look();
+    const n = this.wallNear(MOVE.climbAttachReach, true, { fx, fz });
+    if (!n) return;
+    if (-(fx * n.nx + fz * n.nz) < MOVE.climbAngleDot) return;
+    const inputInto = wl > 0 ? -(wx * n.nx + wz * n.nz) : 0;
+    const velInto = -(this.vel.x * n.nx + this.vel.z * n.nz);
+    if (inputInto <= 0.05 && velInto <= 0.05) return;
+    if (this.pos.y >= this.climbBaseline + MOVE.climbSpaceHeight) return;
+    const same = this.lastAttachNormal && this.lastAttachNormal.nx === n.nx && this.lastAttachNormal.nz === n.nz;
+    if (same && this.pos.y >= this.lastAttachY - 1e-4) return;
+    // off the ground into a climb: the climb's space is measured from here
+    if (this.onGround) {
+      if (inputInto < 0.5) return;
+      this.onGround = false;
+    }
+    this.climbing = true;
+    this.climbNormal = n;
+    this.attachY = this.pos.y;
+    this.attachedAt = now;
+    this.lastAttachY = this.pos.y;
+    this.lastAttachNormal = n;
+    // starting a climb ends coyote time
+    this.lastGroundAt = -Infinity;
+  }
+
+  /**
+   * Why a wall in reach did not take. The same tests as tryAttach, in the same order, each with its reason; only fires
+   * when jump is pressed in the air beside a wall, so the feed says what to change rather than nothing.
+   */
+  private explainNoAttach(wx: number, wz: number, wl: number): void {
+    const n = this.wallNear(MOVE.climbAttachReach * 2, true);
+    if (!n) return;
+    const { fx, fz } = this.look();
+    const facing = -(fx * n.nx + fz * n.nz);
+    if (facing < MOVE.climbAngleDot) {
+      const off = Math.round(Math.acos(Math.max(-1, Math.min(1, facing))) / DEG);
+      this.tech("NO WALL", `look at it (${off} deg off, 45 max)`, false);
+      return;
+    }
+    if (this.pos.y >= this.climbBaseline + MOVE.climbSpaceHeight) {
+      this.tech("NO WALL", "climb space used up: land first", false);
+      return;
+    }
+    const same = this.lastAttachNormal && this.lastAttachNormal.nx === n.nx && this.lastAttachNormal.nz === n.nz;
+    if (same && this.pos.y >= this.lastAttachY - 1e-4) {
+      this.tech("NO WALL", "same wall: drop below where you let go", false);
+      return;
+    }
+    const inputInto = wl > 0 ? -(wx * n.nx + wz * n.nz) : 0;
+    const velInto = -(this.vel.x * n.nx + this.vel.z * n.nz);
+    if (inputInto <= 0.05 && velInto <= 0.05) this.tech("NO WALL", "push into it (forward, or speed toward it)", false);
+  }
+
+  private stepClimb(now: number, dt: number, fwd: number, wx: number, wz: number, wl: number, crouchPressed: boolean): void {
+    const n = this.climbNormal!;
+    const { fx, fz } = this.look();
+
+    // the normal ways off: crouch, backwards, or looking more than 45.57 degrees away
+    if (crouchPressed || fwd < 0 || -(fx * n.nx + fz * n.nz) < MOVE.climbAngleDot) {
+      this.detach(MOVE.climbDetachPenalty);
+      return;
+    }
+    // climbed off the side of the wall (or onto a slick part of it)
+    if (!this.wallNear(MOVE.climbAttachReach * 2, true)) {
+      this.detach(0);
+      return;
+    }
+    // A ledge within reach ends the climb in a mantle, with no detach at all.
+    if (this.tryMantle(now, wx, wz, wl)) {
+      this.climbing = false;
+      this.climbNormal = null;
+      return;
+    }
+    // The climb space's top or the attach offset, whichever comes first, ends the climb with the end boost.
+    const limit = Math.min(this.climbBaseline + MOVE.climbSpaceHeight, this.attachY + MOVE.climbAttachOffset);
+    if (this.pos.y >= limit) {
+      this.vel.y = jumpVelocityFor(MOVE.climbEndBoostHeight);
+      this.detach(MOVE.climbDetachPenalty);
+      return;
+    }
+
+    // the wall's tangent, and how the input splits into "into" and "along"
+    const tx = -n.nz;
+    const tz = n.nx;
+    const into = wl > 0 ? -(wx * n.nx + wz * n.nz) : 0;
+    const along = wl > 0 ? wx * tx + wz * tz : 0;
+    let vt = this.vel.x * tx + this.vel.z * tz;
+    const approach = (v: number, target: number, rate: number) => (v < target ? Math.min(target, v + rate * dt) : Math.max(target, v - rate * dt));
+
+    if (into > 0.05) {
+      // the climb upward, carrying any faster upward momentum
+      if (this.vel.y < MOVE.climbSpeed) this.vel.y = Math.min(MOVE.climbSpeed, this.vel.y + MOVE.climbAccel * dt);
+      else this.vel.y = Math.max(MOVE.climbSpeed, this.vel.y - MOVE.gravity * dt);
+      vt = approach(vt, along * MOVE.climbUpHorizontalMax, MOVE.climbAccel);
+      vt = Math.max(-MOVE.climbUpHorizontalMax, Math.min(MOVE.climbUpHorizontalMax, vt));
+    } else if (Math.abs(along) > 0.05) {
+      // a sideways climb along the wall, holding height
+      this.vel.y = approach(this.vel.y, 0, MOVE.climbAccel);
+      vt = approach(vt, Math.sign(along) * MOVE.climbSideSpeed, MOVE.climbAccel);
+    } else {
+      // no input: slipping down the wall under gravity
+      this.vel.y -= MOVE.gravity * dt;
+      vt = approach(vt, 0, MOVE.climbAccel);
+    }
+    // stay pressed against the face
+    const stick = 0.3;
+    this.vel.x = tx * vt - n.nx * stick;
+    this.vel.z = tz * vt - n.nz * stick;
+    // the non-upward timer is checked in update(), after collision
+  }
+
+  /** let go of the wall without jumping: drops the climb space and ends fatigue */
+  private detach(penalty: number): void {
+    this.climbing = false;
+    this.climbNormal = null;
+    this.climbBaseline -= penalty;
+    this.fatigueOn = false;
+  }
+
+  /**
+   * Jump off a climb. What you get depends on the zone you jump from:
+   *
+   *   mini    (bottom 19 hu)  28.21 hu up, 188 hu/s out, a small penalty: a mini-bounce
+   *   green   (19 to 47 hu)   more height the lower you are, 258 hu/s out: a wallbounce
+   *   neutral (above 47 hu)   no added height, 258 hu/s out: a wall push
+   *
+   * Green and neutral drop the climb space 256 hu. Vertical speed you already had carries through: a jump never slows
+   * you if you were rising faster. The way you look does not matter, only the wall and your momentum along it.
+   */
+  private climbJump(now: number, wx: number, wz: number, wl: number, crouchPressed: boolean): void {
+    const n = this.climbNormal!;
+    const h = this.pos.y - this.climbBaseline;
+    const hHu = h / HU;
+    const zone = h <= MOVE.climbMiniZone ? "mini" : h <= MOVE.climbGreenZoneTop ? "green" : "neutral";
+    // a mini-bounce with crouch on the same frame throws you harder: the crouch kick
+    const kick = zone === "mini" && crouchPressed;
+    let out = zone === "mini" ? (kick ? MOVE.crouchKickOut : MOVE.climbJumpOutMini) : MOVE.climbJumpOut;
+    // The wallskip: keep holding into the wall and you get the height but no distance from it. The push out fades with
+    // how hard you hold in.
+    const into = wl > 0 ? Math.max(0, -(wx * n.nx + wz * n.nz)) : 0;
+    out *= 1 - into;
+    const tx = -n.nz;
+    const tz = n.nx;
+    const vt = this.vel.x * tx + this.vel.z * tz;
+    const vy = this.vel.y;
+    this.vel.x = tx * vt + n.nx * out;
+    this.vel.z = tz * vt + n.nz * out;
+    this.climbing = false;
+    this.climbNormal = null;
+    this.climbBaseline -= zone === "mini" ? MOVE.climbDetachPenalty : MOVE.climbJumpPenalty;
+    // it is a jump: fatigue on, lurch window open, coyote time spent
+    this.launch(now, 0);
+    // The vertical part. Green zone: wallbounceVyBottom at the bottom of the zone down to wallbounceVyTop at its top.
+    // Mini: the climb jump. Neutral: none, only what you were already doing.
+    let up = 0;
+    if (zone === "mini") up = jumpVelocityFor(MOVE.climbJumpHeight);
+    else if (zone === "green") {
+      const t = Math.max(0, Math.min(1, (h - MOVE.climbMiniZone) / (MOVE.climbGreenZoneTop - MOVE.climbMiniZone)));
+      up = MOVE.wallbounceVyBottom + (MOVE.wallbounceVyTop - MOVE.wallbounceVyBottom) * t;
+    }
+    this.vel.y = up > 0 ? Math.max(vy, up) : vy;
+    if (zone === "green") this.tech("WALLBOUNCE", `${Math.round(this.vel.length() / HU)} hu/s, from ${Math.round(hHu)} hu up${into > 0.5 ? " (wallskip: forward held, no distance)" : ""}`);
+    else if (zone === "mini") this.tech(kick ? "CROUCH KICK" : "MINI-BOUNCE", `${Math.round(this.vel.length() / HU)} hu/s, small penalty`);
+    else this.tech("WALL PUSH", `too high: ${Math.round(hHu)} hu up, the green zone is 19 to 47. Drop below your apex first`, false);
   }
 
   // ---------- mantle ----------
@@ -865,6 +1102,8 @@ export class Player {
     // The climb space sits at your feet while you are on the ground, and follows you down if you drop below it.
     if (this.onGround) {
       this.climbBaseline = this.pos.y;
+      this.lastAttachY = Infinity;
+      this.lastAttachNormal = null;
       // touching the ground gives back every mid-air rope grab
     } else if (this.pos.y < this.climbBaseline) {
       this.climbBaseline = this.pos.y;
@@ -884,6 +1123,10 @@ export class Player {
       // the sideways part of the landing, to the right of where you are facing
       this.landSide = this.vel.x * -fz + this.vel.z * fx;
       this.landAt = now;
+    }
+    if (this.climbing) {
+      this.climbing = false;
+      this.climbNormal = null;
     }
     this.landingSpeed = impact;
 

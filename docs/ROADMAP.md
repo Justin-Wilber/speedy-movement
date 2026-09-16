@@ -11,6 +11,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M3 | 2026-09-15 | Headless test harness: the real controller driven at any frame rate |
 | M4 | 2026-09-15 | Slide: boost, cooldown, slopes, slide jump, frame-rate-exact friction |
 | M5 | 2026-09-15 | Mantle |
+| M6 | 2026-09-15 | Wall climb and wallbounce zones |
 
 ## Next
 
