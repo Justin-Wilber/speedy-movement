@@ -5,6 +5,7 @@ All notable changes. Versions follow semantic versioning.
 ## Unreleased
 
 - The Movement Lab: the yard, the speed strip, the slide ramp, ledges, the tower and its ropes
+- HUD: speedometer, tech feed, prompts, key list
 
 ## 0.1.0 (2026-09-15)
 

@@ -19,6 +19,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | # | Date | Milestone |
 | --- | --- | --- |
 | M8 | 2026-09-16 | The Movement Lab: the yard, the speed strip, the slide ramp, ledges, the tower and its ropes |
+| M9 | 2026-09-16 | HUD: speedometer, tech feed, prompts, key list |
 
 ## Next
 

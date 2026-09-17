@@ -1,0 +1,198 @@
+// The HUD, drawn each frame on a 2D canvas over the game: the speed, the tech the controller named, what a key would do
+// here, and whatever the place adds (the speed trap, a course's clock, a training step, the superglide trainer).
+//
+// It is drawn from a plain state object the game builds each frame (HudState), never from the game's own objects, so
+// what is on screen is exactly what that object says and a screenshot of a state can be reasoned about.
+import type * as THREE from "three";
+import cfg from "../config/hud.json";
+
+const C = cfg.colors;
+
+export interface TechLine {
+  name: string;
+  detail: string;
+  good: boolean;
+  at: number;
+}
+
+export interface HudState {
+  now: number;
+  /** horizontal speed, m/s */
+  speed: number;
+  stance: string;
+  tech: TechLine[];
+  /** a key and what it does here (a rope in reach, a ladder ahead) */
+  prompt: { key: string; text: string } | null;
+  notice: { text: string; at: number } | null;
+  fps: number | null;
+  /** the keys, on the left, until hidden */
+  keyHints: Array<[string, string]> | null;
+  /** the lab's speed trap, for a few seconds after it reads */
+  trap: { speed: number; age: number } | null;
+  /** the camera, for anything placed in the world (a training marker) */
+  camera: THREE.Camera;
+}
+
+export class Hud {
+  private ctx: CanvasRenderingContext2D;
+  private w = 0;
+  private h = 0;
+  /** the scale: 1 at 1080 lines */
+  private u = 1;
+
+  constructor(private canvas: HTMLCanvasElement) {
+    this.ctx = canvas.getContext("2d")!;
+    window.addEventListener("resize", () => this.resize());
+    this.resize();
+  }
+
+  private resize(): void {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.canvas.width = Math.round(window.innerWidth * dpr);
+    this.canvas.height = Math.round(window.innerHeight * dpr);
+    this.canvas.style.width = `${window.innerWidth}px`;
+    this.canvas.style.height = `${window.innerHeight}px`;
+    this.w = this.canvas.width;
+    this.h = this.canvas.height;
+    this.u = this.h / 1080;
+  }
+
+  private font(weight: number, px: number, family = "Rajdhani, Impact, sans-serif"): string {
+    return `${weight} ${Math.round(px)}px ${family}`;
+  }
+
+  private text(s: string, x: number, y: number, weight: number, px: number, color: string, align: CanvasTextAlign = "left", family?: string): void {
+    const c = this.ctx;
+    c.font = this.font(weight, px, family);
+    c.textAlign = align;
+    c.textBaseline = "alphabetic";
+    c.fillStyle = "rgba(0,0,0,0.55)";
+    c.fillText(s, x + px * 0.06, y + px * 0.06);
+    c.fillStyle = color;
+    c.fillText(s, x, y);
+  }
+
+  private plate(x: number, y: number, w: number, h: number, accent: string | null = null): void {
+    const c = this.ctx;
+    c.fillStyle = C.plate;
+    c.fillRect(x, y, w, h);
+    if (accent) {
+      c.fillStyle = accent;
+      c.fillRect(x, y, 3 * this.u, h);
+    }
+  }
+
+  draw(s: HudState): void {
+    const c = this.ctx;
+    c.clearRect(0, 0, this.w, this.h);
+    this.drawCrosshair(s);
+    this.drawSpeed(s);
+    this.drawFeed(s);
+    this.drawPrompt(s);
+    this.drawNotice(s);
+    this.drawTrap(s);
+    this.drawHints(s);
+    if (s.fps !== null) this.text(`${Math.round(s.fps)} FPS`, this.w - 16 * this.u, 28 * this.u, 600, 18 * this.u, C.dim, "right");
+  }
+
+  private drawCrosshair(s: HudState): void {
+    const c = this.ctx;
+    const u = this.u;
+    const cx = this.w / 2;
+    const cy = this.h / 2;
+    c.fillStyle = "rgba(0,0,0,0.6)";
+    c.beginPath();
+    c.arc(cx, cy, 3.2 * u, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = C.text;
+    c.beginPath();
+    c.arc(cx, cy, 2 * u, 0, Math.PI * 2);
+    c.fill();
+    void s;
+  }
+
+  /** the speed: big, bottom centre, in m/s with km/h under it and a bar to the slide's cap */
+  private drawSpeed(s: HudState): void {
+    const u = this.u;
+    const cx = this.w / 2;
+    const y = this.h - 70 * u;
+    const v = s.speed;
+    this.text(v.toFixed(1), cx, y, 700, 54 * u, C.text, "center");
+    this.text(`M/S  ·  ${Math.round(v * 3.6)} KM/H  ·  ${s.stance.toUpperCase()}`, cx, y + 24 * u, 600, 16 * u, C.dim, "center");
+    const bw = 260 * u;
+    const c = this.ctx;
+    c.fillStyle = "rgba(255,255,255,0.12)";
+    c.fillRect(cx - bw / 2, y + 34 * u, bw, 4 * u);
+    const k = Math.min(1, v / cfg.speedMax);
+    c.fillStyle = k > 0.68 ? C.gold : C.accent;
+    c.fillRect(cx - bw / 2, y + 34 * u, bw * k, 4 * u);
+  }
+
+  /** what the controller named: newest at the bottom, fading out */
+  private drawFeed(s: HudState): void {
+    const u = this.u;
+    const x = this.w - 24 * u;
+    let y = this.h * 0.62;
+    const lines = s.tech.filter((t) => s.now - t.at < cfg.feedSeconds).slice(-cfg.feedRows);
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const t = lines[i];
+      const age = s.now - t.at;
+      this.ctx.globalAlpha = Math.max(0, Math.min(1, (cfg.feedSeconds - age) / 0.6));
+      this.text(t.name, x, y, 700, 24 * u, t.good ? C.good : C.bad, "right");
+      if (t.detail) this.text(t.detail, x, y + 18 * u, 500, 14 * u, C.dim, "right", "Inter, sans-serif");
+      y -= 46 * u;
+    }
+    this.ctx.globalAlpha = 1;
+  }
+
+  private drawPrompt(s: HudState): void {
+    if (!s.prompt) return;
+    const u = this.u;
+    const cx = this.w / 2;
+    const y = this.h * 0.66;
+    const c = this.ctx;
+    c.font = this.font(700, 20 * u);
+    const kw = c.measureText(s.prompt.key).width + 18 * u;
+    c.font = this.font(600, 20 * u);
+    const tw = c.measureText(s.prompt.text).width;
+    const w = kw + tw + 26 * u;
+    this.plate(cx - w / 2, y - 26 * u, w, 36 * u);
+    c.fillStyle = C.accent;
+    c.fillRect(cx - w / 2 + 6 * u, y - 21 * u, kw, 26 * u);
+    this.text(s.prompt.key, cx - w / 2 + 6 * u + kw / 2, y - 1 * u, 700, 20 * u, "#0b0d12", "center");
+    this.text(s.prompt.text, cx - w / 2 + kw + 16 * u, y - 1 * u, 600, 20 * u, C.text);
+  }
+
+  private drawNotice(s: HudState): void {
+    if (!s.notice) return;
+    const age = s.now - s.notice.at;
+    if (age > cfg.noticeSeconds) return;
+    this.ctx.globalAlpha = Math.min(1, (cfg.noticeSeconds - age) / 0.4);
+    this.text(s.notice.text, this.w / 2, this.h * 0.4, 700, 30 * this.u, C.gold, "center");
+    this.ctx.globalAlpha = 1;
+  }
+
+  private drawTrap(s: HudState): void {
+    if (!s.trap || s.trap.age > 4) return;
+    const u = this.u;
+    this.ctx.globalAlpha = Math.min(1, (4 - s.trap.age) / 0.6);
+    this.text(`SPEED TRAP  ${s.trap.speed.toFixed(2)} M/S`, this.w / 2, 150 * u, 700, 34 * u, C.gold, "center");
+    this.ctx.globalAlpha = 1;
+  }
+
+  private drawHints(s: HudState): void {
+    if (!s.keyHints) return;
+    const u = this.u;
+    const x = 20 * u;
+    let y = this.h * 0.32;
+    const h = (s.keyHints.length + 1) * 24 * u + 12 * u;
+    this.plate(x - 8 * u, y - 24 * u, 260 * u, h, C.accent);
+    for (const [k, what] of s.keyHints) {
+      this.text(k, x + 4 * u, y, 700, 18 * u, C.accent);
+      this.text(what, x + 96 * u, y, 500, 17 * u, C.text);
+      y += 24 * u;
+    }
+    this.text("hide these: /", x + 4 * u, y, 500, 14 * u, C.dim);
+  }
+
+}

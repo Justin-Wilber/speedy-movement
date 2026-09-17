@@ -1,0 +1,16 @@
+{
+  "_note": "The HUD (src/ui/hud.ts), drawn on its own 2D canvas over the game. Sizes are at a 1080p screen and scale with its height. `feedSeconds`: how long a piece of tech stays in the feed; `feedRows` the most shown at once. `speedMax` is the speed bar's full width, m/s, a little over the slide's cap. `noticeSeconds` for a centre notice.",
+  "feedSeconds": 3.2,
+  "feedRows": 6,
+  "speedMax": 22,
+  "noticeSeconds": 1.6,
+  "colors": {
+    "text": "#e8edf5",
+    "dim": "#9aa3b2",
+    "good": "#7ddc8a",
+    "bad": "#ff6b5e",
+    "accent": "#2ee6ff",
+    "gold": "#ffd23c",
+    "plate": "rgba(10,12,18,0.62)"
+  }
+}

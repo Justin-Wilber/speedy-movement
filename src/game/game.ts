@@ -10,7 +10,9 @@ import { FLOORS } from "../core/floors";
 import { buildLab, placeSun } from "../world/lab";
 import { makeSky, LOOKS, type Sky } from "../world/sky";
 import type { Region } from "../world/region";
+import { ladderAhead } from "../core/traversal";
 import { clearTraversal } from "../core/traversal";
+import { Hud, type HudState, type TechLine } from "../ui/hud";
 
 const DEG = Math.PI / 180;
 
@@ -31,6 +33,10 @@ export class Game {
   private fill = new THREE.HemisphereLight(0x9ab8e8, 0x8a6f62, 0.85);
   private region: Region | null = null;
   private lab: ReturnType<typeof buildLab> | null = null;
+  private hud: Hud;
+  private tech: TechLine[] = [];
+  private notice: { text: string; at: number } | null = null;
+  private keyHints = true;
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
@@ -38,11 +44,16 @@ export class Game {
     this.player = new Player({ minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 });
     this.sky = makeSky(LOOKS.dusk);
     this.scene.add(this.sky.mesh, this.fill);
-    void hudCanvas;
+    this.hud = new Hud(hudCanvas!);
+    this.player.onTech = (name, detail, good) => {
+      this.tech.push({ name, detail, good, at: this.now });
+      if (this.tech.length > 24) this.tech.shift();
+    };
     void ui;
     canvas.addEventListener("click", () => void this.input.lock());
     this.enterLab();
     window.addEventListener("keydown", (e) => {
+      if (e.code === "F1") this.keyHints = !this.keyHints;
       void e;
     });
   }
@@ -110,7 +121,7 @@ export class Game {
   }
 
   say(text: string): void {
-    void text;
+    this.notice = { text, at: this.now };
   }
 
   start(): void {
@@ -146,6 +157,7 @@ export class Game {
       this.respawn();
     }
     if (playing && input.pressedNow("restart")) this.respawn();
+    if (playing && input.pressedNow("keyHints")) this.keyHints = !this.keyHints;
 
     // ----- the camera -----
     this.camera.position.copy(this.player.eyePosition());
@@ -159,8 +171,36 @@ export class Game {
     this.sky.follow(this.camera);
 
     // ----- the rest of the frame -----
+    this.hud.draw(this.hudState());
     this.renderer.render();
     input.endFrame();
   }
 
+  private hudState(): HudState {
+    const p = this.player;
+    let prompt: HudState["prompt"] = null;
+    if (p.zipPrompt) prompt = { key: this.keyName("interact"), text: "GRAB THE ROPE" };
+    else if (p.onGround && ladderAhead(p.pos.x, p.pos.y, p.pos.z, p.yaw)) prompt = { key: this.keyName("forward"), text: "HOLD: CLIMB THE LADDER" };
+    const trap = this.lab?.trap ?? null;
+    const hints: Array<[string, string]> = [
+      [this.keyName("forward"), "move (always a sprint)"],
+      [this.keyName("jump"), "jump, and again in the air"],
+      [this.keyName("crouch"), "crouch; at speed, slide"],
+      [this.keyName("interact"), "grab a rope"],
+      [this.keyName("restart"), "back to the start"],
+      ["ESC", "menu and settings"],
+    ];
+    return {
+      now: this.now,
+      speed: p.speed,
+      stance: p.stance,
+      tech: this.tech,
+      prompt,
+      notice: this.notice,
+      fps: null,
+      keyHints: this.keyHints ? hints : null,
+      trap: trap ? { speed: trap.speed, age: this.now - trap.at } : null,
+      camera: this.camera,
+    };
+  }
 }

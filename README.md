@@ -100,6 +100,7 @@ npm run preview     # serve that build at http://localhost:4173/
 | Ctrl / C | crouch; at speed, slide |
 | E | grab a zip line or rope |
 | R | back to the start (of the course you are in) |
+| / | show or hide the key list |
 | Esc | menu and settings |
 
 Scroll down is bound to forward as well: each notch is one press, which is how a scroll-wheel tap-strafe works.
