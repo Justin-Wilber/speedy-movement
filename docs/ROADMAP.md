@@ -14,6 +14,12 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M6 | 2026-09-15 | Wall climb and wallbounce zones |
 | M7 | 2026-09-15 | Zip lines and ropes |
 
+## In progress
+
+| # | Date | Milestone |
+| --- | --- | --- |
+| M8 | 2026-09-16 | The Movement Lab: the yard, the speed strip, the slide ramp, ledges, the tower and its ropes |
+
 ## Next
 
 - A replay viewer for the ghost: scrub your best run and watch it from a free camera.

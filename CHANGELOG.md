@@ -2,6 +2,10 @@
 
 All notable changes. Versions follow semantic versioning.
 
+## Unreleased
+
+- The Movement Lab: the yard, the speed strip, the slide ramp, ledges, the tower and its ropes
+
 ## 0.1.0 (2026-09-15)
 
 - Project scaffold: Vite, strict TypeScript, three.js, a frame loop

@@ -1,0 +1,134 @@
+{
+  "_note": "The Movement Lab (src/world/lab.ts): a walled yard 68 by 117 m, spawn at its back wall looking down it (-z), every station a move to practise. Metres; x across (+x on your right looking down the yard), z down the yard (negative away from the spawn), y up. Every height is chosen against the movement model's own reach (docs/MOVEMENT.md): a storey is 4 m, which a climb reaches from the ground and a jump does not.",
+  "yard": {
+    "minX": -34,
+    "maxX": 34,
+    "minZ": -108,
+    "maxZ": 9,
+    "wallH": 10,
+    "wallT": 1
+  },
+  "spawn": {
+    "x": 0,
+    "z": 4,
+    "yaw": 0
+  },
+  "_strip": "The speed strip down the middle: a mark every `every` metres to `length`, a heavier one every 50, and the speed trap: two gates `trap` metres apart whose time is your average speed between them.",
+  "strip": {
+    "x0": -4,
+    "x1": 4,
+    "z0": -4,
+    "length": 88,
+    "every": 10,
+    "trap": [
+      -40,
+      -50
+    ]
+  },
+  "_ramp": "The slide ramp: a platform `h` high up a stair, and a ramp off it at `slope` degrees, the shallowest a slide still gains speed on from a run (slideBreakEvenAngle at a sprint), solid as `steps` steps each under a step's height so a slide runs down it.",
+  "ramp": {
+    "x0": 14,
+    "x1": 22,
+    "top": -60,
+    "h": 6,
+    "deck": 6,
+    "slope": 30.44,
+    "steps": 48,
+    "stairAt": 24
+  },
+  "_ledges": "Superglide ledges: three ledges across a runway, each `depth` deep, at heights a mantle takes; the trainer reads the mantles on them.",
+  "ledges": {
+    "x0": -30,
+    "x1": -16,
+    "runFrom": -60,
+    "at": [
+      -72,
+      -80,
+      -88
+    ],
+    "heights": [
+      1.2,
+      1.6,
+      2
+    ],
+    "depth": 1.2
+  },
+  "_climbs": "Climb blocks: a mantle (2 m), a storey (4 m, a climb from a run), and two storeys (8 m: a double jump, then the climb).",
+  "climbs": {
+    "z": -18,
+    "xs": [
+      -30,
+      -24,
+      -18
+    ],
+    "heights": [
+      2,
+      4,
+      8
+    ],
+    "w": 4,
+    "d": 6
+  },
+  "_wall": "The wall-run wall: one wall down the yard, runnable both sides, a lit line at a run's height along it.",
+  "wall": {
+    "x": -9,
+    "z0": -24,
+    "z1": -58,
+    "h": 7,
+    "t": 0.6
+  },
+  "_gaps": "Gap decks a storey up: a stair to the first, then a 4 m gap (a jump), then a 6 m gap (a double jump).",
+  "gaps": {
+    "x0": 24,
+    "x1": 31,
+    "y": 4,
+    "decks": [
+      [
+        -12,
+        -20
+      ],
+      [
+        -24,
+        -30
+      ],
+      [
+        -36,
+        -44
+      ]
+    ],
+    "stairFrom": -4
+  },
+  "_tower": "The tower at the far end: a vertical rope up its face, a roof pad beside it, and a long zip line from its top back down the yard.",
+  "tower": {
+    "x0": -8,
+    "x1": 8,
+    "z0": -104,
+    "z1": -94,
+    "h": 14,
+    "rope": [
+      0,
+      -93.4
+    ],
+    "pad": [
+      12,
+      -96
+    ],
+    "zipTo": [
+      22,
+      3.2,
+      -26
+    ]
+  },
+  "_bounce": "The wallbounce wall: tall, with a strip at the green zone's top so the window shows.",
+  "bounce": {
+    "x0": 20,
+    "x1": 32,
+    "z0": -106,
+    "z1": -104,
+    "h": 14
+  },
+  "ladder": {
+    "block": 1,
+    "side": "front"
+  }
+}

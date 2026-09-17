@@ -6,9 +6,11 @@ import { Player, type MoveInput } from "../core/player";
 import { Input, currentBinds, bindName, type Action } from "../input/input";
 import { Renderer } from "../render/renderer";
 import { WORLD_SOLIDS } from "../core/solids";
-import { solidFrom } from "../core/solids";
-import { MOVE } from "../core/movement";
-import { ZIPLINES } from "../core/traversal";
+import { FLOORS } from "../core/floors";
+import { buildLab, placeSun } from "../world/lab";
+import { makeSky, LOOKS, type Sky } from "../world/sky";
+import type { Region } from "../world/region";
+import { clearTraversal } from "../core/traversal";
 
 const DEG = Math.PI / 180;
 
@@ -25,48 +27,76 @@ export class Game {
   private now = 0;
   private lastFrame = performance.now();
   private fpsAvg = 60;
+  private sky: Sky;
+  private fill = new THREE.HemisphereLight(0x9ab8e8, 0x8a6f62, 0.85);
+  private region: Region | null = null;
+  private lab: ReturnType<typeof buildLab> | null = null;
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
     this.input = new Input(canvas);
     this.player = new Player({ minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 });
-    this.buildTestFloor();
+    this.sky = makeSky(LOOKS.dusk);
+    this.scene.add(this.sky.mesh, this.fill);
     void hudCanvas;
     void ui;
     canvas.addEventListener("click", () => void this.input.lock());
+    this.enterLab();
     window.addEventListener("keydown", (e) => {
       void e;
     });
   }
 
-  /** the first test floor: a plane, a few blocks to jump and climb, and a rope */
-  private buildTestFloor(): void {
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x8d939e, roughness: 0.9 }));
-    floor.rotation.x = -Math.PI / 2;
-    this.scene.add(floor, new THREE.GridHelper(400, 400, 0x3b4252, 0x5b6272), new THREE.HemisphereLight(0xdde8ff, 0x6d6570, 1.2));
-    const sun = new THREE.DirectionalLight(0xffffff, 2);
-    sun.position.set(40, 80, 30);
-    this.scene.add(sun);
-    this.scene.background = new THREE.Color(0x9fb7d8);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x5a6276, roughness: 0.8 });
-    for (const [x, z, w, h, d] of [
-      [-6, -12, 4, 1, 4],
-      [0, -14, 4, 2, 4],
-      [6, -16, 4, 4, 4],
-      [0, -30, 12, 8, 1],
-    ]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.position.set(x, h / 2, z);
-      this.scene.add(m);
-      WORLD_SOLIDS.push(solidFrom(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 0, h));
+  /** out of the region you are in: its boxes, ropes and floors out of the world */
+  private leave(): void {
+    if (!this.region) return;
+    this.region.group.removeFromParent();
+    WORLD_SOLIDS.length = 0;
+    FLOORS.length = 0;
+    clearTraversal();
+    this.region = null;
+  }
+
+  /** into a region: its look on the sky, its bounds on the player, the player at its spawn */
+  private enter(r: Region): void {
+    this.region = r;
+    r.mount?.();
+    this.scene.add(r.group);
+    const look = { ...LOOKS[r.look], ...(r.lookOverride ?? {}) };
+    this.sky.setLook(look);
+    this.scene.fog = new THREE.Fog(this.sky.fogColor.getHex(), look.fog[0], look.fog[1]);
+    this.fill.color.setHex(look.fillSky);
+    this.fill.groundColor.setHex(look.fillGround);
+    this.fill.intensity = look.fill;
+    this.renderer.exposure = look.exposure;
+    placeSun(r.group, look.sunDir);
+    const sun = r.group.getObjectByName("sun") as THREE.DirectionalLight | undefined;
+    if (sun) {
+      sun.color.setHex(look.light);
+      sun.intensity = look.intensity;
     }
-    ZIPLINES.push({ a: new THREE.Vector3(-10, MOVE.ziplineHang + 6, -30), b: new THREE.Vector3(-10, MOVE.ziplineHang + 0.4, 10) });
-    this.player.teleport(0, 0, 0, 0);
+    this.player.setBounds(r.bounds);
+    this.respawn();
+  }
+
+  /** the lab: built afresh each time it is entered (a few hundred boxes, a few milliseconds) */
+  private enterLab(): void {
+    if (this.lab && this.region === this.lab) return;
+    this.leave();
+    this.lab = buildLab();
+    this.enter(this.lab);
+  }
+
+  /** back to the place's spawn (or the course's start), standing still */
+  private respawn(): void {
+    const s = this.region!.spawn;
+    this.player.teleport(s.x, s.y, s.z, s.yaw);
   }
 
   /** where the menu sends you */
   go(id: string): void {
     void id;
+    this.enterLab();
     void this.input.lock();
   }
 
@@ -110,6 +140,12 @@ export class Game {
 
     // ----- the body -----
     this.player.update(dt, this.now, moveIn);
+    this.region?.update?.(this.now, dt, this.player);
+    // out of the world: back to the start
+    if (this.region && this.player.pos.y < this.region.fallY) {
+      this.respawn();
+    }
+    if (playing && input.pressedNow("restart")) this.respawn();
 
     // ----- the camera -----
     this.camera.position.copy(this.player.eyePosition());
@@ -120,6 +156,7 @@ export class Game {
       this.camera.fov = vfov;
       this.camera.updateProjectionMatrix();
     }
+    this.sky.follow(this.camera);
 
     // ----- the rest of the frame -----
     this.renderer.render();

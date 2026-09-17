@@ -27,5 +27,8 @@
   ],
   "interact": [
     "KeyE"
+  ],
+  "restart": [
+    "KeyR"
   ]
 }

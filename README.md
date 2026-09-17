@@ -17,6 +17,7 @@ then tuned into its own faster profile, and it is covered by a headless test sui
 - [Play it](#play-it)
 - [Controls](#controls)
 - [What you can do](#what-you-can-do)
+- [The places](#the-places)
 - [How it works](#how-it-works)
 - [Testing](#testing)
 - [Project layout](#project-layout)
@@ -98,6 +99,7 @@ npm run preview     # serve that build at http://localhost:4173/
 | Space / wheel up | jump; again in the air for the double jump |
 | Ctrl / C | crouch; at speed, slide |
 | E | grab a zip line or rope |
+| R | back to the start (of the course you are in) |
 | Esc | menu and settings |
 
 Scroll down is bound to forward as well: each notch is one press, which is how a scroll-wheel tap-strafe works.
@@ -118,6 +120,13 @@ Scroll down is bound to forward as well: each notch is one press, which is how a
 
 Every move names itself as you do it: the feed on the right says SUPERGLIDE, WALLBOUNCE or LURCH, and when something does
 not happen it says why (`NO WALL: look at it (52 deg off, 45 max)`, `SUPERGLIDE MISS: crouch 3 frames after jump`).
+
+## The places
+
+### The Movement Lab
+
+A walled yard of stations, each a move to practise: a speed strip with distance marks and a speed trap, a slide ramp
+at the angle a slide gains speed on, superglide ledges, a tower with a rope up its face and a zip line down the yard.
 
 ## How it works
 
