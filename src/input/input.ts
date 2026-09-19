@@ -1,6 +1,7 @@
 // Pointer-lock mouse and keyboard. Raw (unadjusted) movement is asked for, so the OS pointer acceleration cannot bend
 // the counts-to-degrees relationship the sensitivity setting promises.
 import bindsJson from "../config/binds.json";
+import { GamepadInput } from "./gamepad";
 
 export type Action = Exclude<keyof typeof bindsJson, "_note">;
 /** binds.json as shipped: the defaults the Controls tab resets to */
@@ -50,6 +51,18 @@ export class Input {
   /** scroll notches this frame, by direction */
   private wheel: Record<Wheel, number> = { wheelup: 0, wheeldown: 0 };
   locked = false;
+  /**
+   * What the player last used, the keyboard and mouse or a controller: the prompts follow it. A key, a click or the
+   * mouse moving in play turns it to the keyboard; a stick or a button, to the pad (after the pad's poll).
+   */
+  device: "keyboard" | "pad" = "keyboard";
+  /** a controller, read once a frame; its actions join the keyboard's */
+  readonly pad = new GamepadInput();
+  /**
+   * Playing with a controller and no pointer lock: a pad needs none, and a pad button cannot ask for one (the browser
+   * wants a real click for that).
+   */
+  padPlaying = false;
   /** mouse movement comes from pointerrawupdate (lowest latency) */
   rawMouse = false;
   onLockChange: ((locked: boolean) => void) | null = null;
@@ -76,11 +89,13 @@ export class Input {
       this.dx += e.movementX;
       this.dy += e.movementY;
       // (a nudge of a pixel or two is a desk bump, not a hand on the mouse)
+      if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3) this.device = "keyboard";
     };
     if (raw) document.addEventListener("pointerrawupdate" as "pointermove", onMove);
     else document.addEventListener("mousemove", onMove);
     this.rawMouse = raw;
     document.addEventListener("mousedown", (e) => {
+      this.device = "keyboard";
       if (!this.playing) return;
       if (e.button < 5) {
         this.mouseDown[e.button] = true;
@@ -107,6 +122,7 @@ export class Input {
       { passive: false },
     );
     document.addEventListener("keydown", (e) => {
+      this.device = "keyboard";
       if (!this.playing) return;
       if (!this.down.has(e.code)) this.pressed.add(e.code);
       this.down.add(e.code);
@@ -120,6 +136,7 @@ export class Input {
     document.addEventListener("pointerlockchange", () => {
       this.locked = document.pointerLockElement === this.el;
       if (!this.locked) {
+        this.padPlaying = false;
         this.down.clear();
         this.mouseDown = [false, false, false, false, false];
       }
@@ -136,11 +153,20 @@ export class Input {
 
   /** in play: the pointer is locked, or a controller is in use with the menu away */
   get playing(): boolean {
-    return this.locked;
+    return this.locked || (this.padPlaying && this.pad.active);
   }
 
   /** take the mouse (a click on Play or Resume) */
   async lock(): Promise<void> {
+    // A controller in hand plays without the pointer; its A on the menu's Play is no click, so the browser would refuse
+    // the lock and the menu would stay up over the run.
+    if (this.device === "pad" && this.pad.connected) {
+      if (!this.padPlaying) {
+        this.padPlaying = true;
+        this.onLockChange?.(true);
+      }
+      return;
+    }
     if (this.automated) {
       if (!this.locked) {
         this.fakeLock = true;
@@ -166,8 +192,14 @@ export class Input {
     if (this.fakeLock) {
       this.fakeLock = false;
       this.locked = false;
+      this.padPlaying = false;
       this.down.clear();
       this.mouseDown = [false, false, false, false, false];
+      this.onLockChange?.(false);
+      return;
+    }
+    if (this.padPlaying && !this.locked) {
+      this.padPlaying = false;
       this.onLockChange?.(false);
       return;
     }
@@ -187,6 +219,7 @@ export class Input {
    * with held keys the way the movement combines directions for a lurch.
    */
   held(action: Action): boolean {
+    if (this.playing && this.pad.held(action)) return true;
     for (const b of BINDS[action] ?? []) {
       if (isWheel(b)) {
         if (this.wheel[b] > 0) return true;
@@ -202,6 +235,7 @@ export class Input {
 
   /** did any binding for this action go down this frame */
   pressedNow(action: Action): boolean {
+    if (this.playing && this.pad.pressedNow(action)) return true;
     for (const b of BINDS[action] ?? []) {
       if (isWheel(b)) {
         if (this.wheel[b] > 0) return true;

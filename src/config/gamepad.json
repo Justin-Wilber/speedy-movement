@@ -1,0 +1,22 @@
+{
+  "_note": "Controller layout and look (src/input/gamepad.ts). The move stick becomes the four movement actions past `moveThreshold` (so the lurch and the air strafe see what a keyboard gives); the stick pushed past `autoSprintAt` forward sprints. Look speed: `yawPerLevel` degrees a second of yaw per look level at full deflection, pitch `pitchShare` of that. A trigger counts as pressed past `triggerThreshold`. Buttons by the standard mapping's names.",
+  "moveThreshold": 0.35,
+  "triggerThreshold": 0.35,
+  "autoSprintAt": 0.8,
+  "yawPerLevel": 60,
+  "pitchShare": 0.6666666666666666,
+  "defaults": {
+    "deadzone": 0.12,
+    "outerDeadzone": 0.02,
+    "exponent": 1.7
+  },
+  "buttons": {
+    "jump": "A",
+    "crouch": "B",
+    "interact": "X",
+    "restart": "Y",
+    "sprint": "L3",
+    "keyHints": "RIGHT",
+    "menu": "START"
+  }
+}

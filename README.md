@@ -105,6 +105,9 @@ npm run preview     # serve that build at http://localhost:4173/
 
 Scroll down is bound to forward as well: each notch is one press, which is how a scroll-wheel tap-strafe works.
 
+**Controller:** left stick move, right stick look, A jump, B crouch, X grab, LB ability, Y restart, Start menu. The
+prompts on screen follow the device in your hands and show Xbox or PlayStation names.
+
 ## What you can do
 
 ### The moves

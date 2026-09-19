@@ -53,6 +53,8 @@ export class Game {
     canvas.addEventListener("click", () => void this.input.lock());
     this.enterLab();
     window.addEventListener("keydown", (e) => {
+      // Escape with a controller in play (no pointer lock to end): the pause menu
+      if (e.code === "Escape" && this.input.padPlaying) this.input.unlock();
       if (e.code === "F1") this.keyHints = !this.keyHints;
       void e;
     });
@@ -140,12 +142,20 @@ export class Game {
     this.now += dt;
     this.fpsAvg += (1 / dt - this.fpsAvg) * 0.05;
     const input = this.input;
+    input.pad.poll();
+    if (input.pad.touched) input.device = "pad";
+    if (input.pad.menuPressed()) {
+      if (input.playing) input.unlock();
+      else void input.lock();
+    }
     const playing = input.playing;
 
     // ----- look -----
     if (playing) {
       const m = input.consumeMouse();
       this.player.applyMouse(m.dx, m.dy, 0.022, false);
+      const pl = input.pad.lookDelta(dt);
+      if (pl.yawLeft || pl.pitchUp) this.player.addAngles(pl.pitchUp, pl.yawLeft);
     } else input.consumeMouse();
     const moveIn: MoveInput = playing ? input : NO_INPUT;
 
