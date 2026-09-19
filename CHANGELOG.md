@@ -7,6 +7,7 @@ All notable changes. Versions follow semantic versioning.
 - The Movement Lab: the yard, the speed strip, the slide ramp, ledges, the tower and its ropes
 - HUD: speedometer, tech feed, prompts, key list
 - Controller support
+- Settings: cm/360 sensitivity, 4:3 FOV, persisted
 
 ## 0.1.0 (2026-09-15)
 

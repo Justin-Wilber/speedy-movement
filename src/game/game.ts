@@ -13,6 +13,7 @@ import type { Region } from "../world/region";
 import { ladderAhead } from "../core/traversal";
 import { clearTraversal } from "../core/traversal";
 import { Hud, type HudState, type TechLine } from "../ui/hud";
+import { loadSettings, saveSettings, degPerCount, type Settings } from "../ui/settings";
 
 const DEG = Math.PI / 180;
 
@@ -37,6 +38,7 @@ export class Game {
   private tech: TechLine[] = [];
   private notice: { text: string; at: number } | null = null;
   private keyHints = true;
+  private settings: Settings = loadSettings();
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
@@ -51,6 +53,7 @@ export class Game {
     };
     void ui;
     canvas.addEventListener("click", () => void this.input.lock());
+    this.applySettings(this.settings);
     this.enterLab();
     window.addEventListener("keydown", (e) => {
       // Escape with a controller in play (no pointer lock to end): the pause menu
@@ -117,6 +120,13 @@ export class Game {
     return false;
   }
 
+  applySettings(s: Settings): void {
+    this.settings = s;
+    saveSettings(s);
+    this.renderer.setQuality({ scale: s.renderScale, shadows: s.shadows });
+    this.input.pad.settings = s.pad;
+  }
+
   /** a key's name for the prompts: the pad's button when a controller is in hand */
   keyName(a: Action): string {
     return bindName(currentBinds()[a]?.[0] ?? "?").toUpperCase();
@@ -153,7 +163,7 @@ export class Game {
     // ----- look -----
     if (playing) {
       const m = input.consumeMouse();
-      this.player.applyMouse(m.dx, m.dy, 0.022, false);
+      this.player.applyMouse(m.dx, m.dy, degPerCount(this.settings), this.settings.invertY);
       const pl = input.pad.lookDelta(dt);
       if (pl.yawLeft || pl.pitchUp) this.player.addAngles(pl.pitchUp, pl.yawLeft);
     } else input.consumeMouse();
@@ -173,7 +183,7 @@ export class Game {
     this.camera.position.copy(this.player.eyePosition());
     this.camera.position.y += this.player.viewDip;
     this.camera.quaternion.copy(this.player.orientation());
-    const vfov = (2 * Math.atan(Math.tan((104 * DEG) / 2) * 0.75)) / DEG;
+    const vfov = (2 * Math.atan(Math.tan((this.settings.fov * DEG) / 2) * 0.75)) / DEG;
     if (this.camera.fov !== vfov) {
       this.camera.fov = vfov;
       this.camera.updateProjectionMatrix();
@@ -207,7 +217,7 @@ export class Game {
       tech: this.tech,
       prompt,
       notice: this.notice,
-      fps: null,
+      fps: this.settings.showFps ? this.fpsAvg : null,
       keyHints: this.keyHints ? hints : null,
       trap: trap ? { speed: trap.speed, age: this.now - trap.at } : null,
       camera: this.camera,
