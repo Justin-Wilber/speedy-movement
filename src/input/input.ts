@@ -56,6 +56,15 @@ export class Input {
   /** the browser refused the pointer lock (too soon after Esc, or not allowed here) */
   onLockRefused: (() => void) | null = null;
 
+  /**
+   * A page driven by a test tool (puppeteer sets navigator.webdriver) never takes the real locks. Headless Chrome still
+   * has a real, invisible window, and pointer lock pins the OS cursor inside it: the developer's mouse was held in a
+   * small square in a corner of one monitor for as long as a screenshot run lasted. The game is told it is locked and
+   * nothing is asked of the browser.
+   */
+  private readonly automated = typeof navigator !== "undefined" && navigator.webdriver === true;
+  private fakeLock = false;
+
   constructor(private el: HTMLElement) {
     GAME_KEYS = Input.boundKeys();
     // Mouse movement. `pointerrawupdate` delivers each report as the mouse sends it, where `mousemove` is batched and
@@ -132,6 +141,14 @@ export class Input {
 
   /** take the mouse (a click on Play or Resume) */
   async lock(): Promise<void> {
+    if (this.automated) {
+      if (!this.locked) {
+        this.fakeLock = true;
+        this.locked = true;
+        this.onLockChange?.(true);
+      }
+      return;
+    }
     const el = this.el as HTMLElement & { requestPointerLock: (opts?: { unadjustedMovement?: boolean }) => Promise<void> | void };
     try {
       await el.requestPointerLock({ unadjustedMovement: true });
@@ -146,6 +163,14 @@ export class Input {
   }
 
   unlock(): void {
+    if (this.fakeLock) {
+      this.fakeLock = false;
+      this.locked = false;
+      this.down.clear();
+      this.mouseDown = [false, false, false, false, false];
+      this.onLockChange?.(false);
+      return;
+    }
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
