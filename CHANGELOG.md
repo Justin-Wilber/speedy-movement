@@ -8,6 +8,7 @@ All notable changes. Versions follow semantic versioning.
 - HUD: speedometer, tech feed, prompts, key list
 - Controller support
 - Settings: cm/360 sensitivity, 4:3 FOV, persisted
+- Menus: start, pause, settings
 
 ## 0.1.0 (2026-09-15)
 

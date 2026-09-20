@@ -22,6 +22,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M9 | 2026-09-16 | HUD: speedometer, tech feed, prompts, key list |
 | M10 | 2026-09-18 | Controller support |
 | M11 | 2026-09-19 | Settings: cm/360 sensitivity, 4:3 FOV, persisted |
+| M12 | 2026-09-19 | Menus: start, pause, settings |
 
 ## Next
 

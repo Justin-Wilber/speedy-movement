@@ -1,0 +1,175 @@
+// The menus: the start screen, the pause menu and the settings, as plain DOM over the game. Built here in code (no
+// framework: a handful of panels does not need one), styled by src/ui/style.css.
+//
+// The menu owns no game state. It is handed the settings to show and calls back with every change, and it is handed
+// what to offer (the places, whether a course is running); the game decides what each choice does.
+import { type Settings, DEFAULTS } from "./settings";
+
+/** somewhere the menu can send you */
+export interface Place {
+  id: string;
+  name: string;
+  blurb: string;
+  /** a card on the start screen */
+  card?: boolean;
+  accent?: string;
+}
+
+export interface MenuHooks {
+  /** play: into the game, taking the mouse */
+  play(): void;
+  /** go to a place (and play) */
+  go(id: string): void;
+  /** a setting changed: the whole settings object, already updated */
+  changed(s: Settings): void;
+}
+
+/** a DOM element, its attributes and its children, in one call */
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: Array<Node | string>): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids) e.append(k);
+  return e;
+}
+
+function button(label: string, onClick: () => void, cls = "btn"): HTMLButtonElement {
+  const b = el("button", { class: cls, text: label });
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+export class Menu {
+  private root: HTMLDivElement;
+  visible = true;
+  /** a refusal or a hint under the buttons (the browser would not give the mouse) */
+  private hint: HTMLDivElement;
+  private body: HTMLDivElement;
+  private where: "start" | "pause" | "settings" = "start";
+  private tab = "mouse";
+
+  constructor(
+    host: HTMLElement,
+    private places: Place[],
+    private hooks: MenuHooks,
+    private settings: Settings,
+  ) {
+    this.root = el("div", { class: "menu" });
+    this.body = el("div", { class: "menu-body" });
+    this.hint = el("div", { class: "menu-hint" });
+    this.root.append(this.body, this.hint);
+    host.append(this.root);
+    this.showStart();
+  }
+
+  private setBody(...kids: Node[]): void {
+    this.body.replaceChildren(...kids);
+    this.hint.textContent = "";
+    this.root.classList.remove("hidden");
+    this.visible = true;
+  }
+
+  say(text: string): void {
+    this.hint.textContent = text;
+  }
+
+  hide(): void {
+    this.root.classList.add("hidden");
+    this.visible = false;
+  }
+
+  /** the start screen: the title, and a card for each place */
+  showStart(): void {
+    this.where = "start";
+    const title = el("div", { class: "title" }, el("h1", { text: "SPEEDY MOVEMENT" }), el("p", { text: "A first-person movement sandbox. Sprint, slide, climb, wall run and glide." }));
+    const list = el("div", { class: "col" }, button("PLAY", () => this.hooks.play(), "btn primary"));
+    for (const p of this.places) list.append(button(p.name, () => this.hooks.go(p.id)));
+    list.append(button("SETTINGS", () => this.showSettings()));
+    this.setBody(title, list, el("p", { class: "small", text: "Click PLAY to take the mouse. Esc gives it back." }));
+  }
+
+  /** Esc in play: resume, and the ways out */
+  showPause(inCourse = false): void {
+    this.where = "pause";
+    const list = el("div", { class: "col" }, button("RESUME", () => this.hooks.play(), "btn primary"));
+    void inCourse;
+    list.append(el("h3", { text: "GO TO" }));
+    for (const p of this.places) list.append(button(p.name, () => this.hooks.go(p.id)));
+    list.append(button("SETTINGS", () => this.showSettings()));
+    this.setBody(el("div", { class: "title small" }, el("h1", { text: "PAUSED" })), list);
+  }
+
+  /** the settings, a tab at a time; every change is applied and saved at once */
+  showSettings(): void {
+    const back = this.where === "settings" ? "start" : this.where;
+    this.where = "settings";
+    const s = this.settings;
+    const tabs: Array<[string, string]> = [
+      ["mouse", "MOUSE & VIEW"],
+      ["movement", "MOVEMENT"],
+      ["video", "VIDEO"],
+      ["pad", "CONTROLLER"],
+    ];
+    const bar = el("div", { class: "tabs" });
+    for (const [id, label] of tabs) bar.append(button(label, () => ((this.tab = id), this.showSettings()), id === this.tab ? "tab on" : "tab"));
+    const page = el("div", { class: "settings" });
+    const changed = () => this.hooks.changed(s);
+    const num = (label: string, get: () => number, set: (v: number) => void, min: number, max: number, step: number) => {
+      const input = el("input", { type: "number", min: String(min), max: String(max), step: String(step) });
+      input.value = String(get());
+      input.addEventListener("change", () => {
+        const v = Math.max(min, Math.min(max, Number(input.value) || get()));
+        input.value = String(v);
+        set(v);
+        changed();
+      });
+      page.append(el("label", {}, el("span", { text: label }), input));
+    };
+    const toggle = (label: string, get: () => boolean, set: (v: boolean) => void) => {
+      const box = el("input", { type: "checkbox" });
+      box.checked = get();
+      box.addEventListener("change", () => {
+        set(box.checked);
+        changed();
+      });
+      page.append(el("label", {}, el("span", { text: label }), box));
+    };
+    switch (this.tab) {
+      case "mouse":
+        num("Centimetres per 360", () => s.cm360, (v) => (s.cm360 = v), 5, 120, 0.5);
+        num("Mouse DPI", () => s.dpi, (v) => (s.dpi = v), 100, 32000, 50);
+        toggle("Invert look", () => s.invertY, (v) => (s.invertY = v));
+        num("Field of view (4:3 horizontal)", () => s.fov, (v) => (s.fov = v), 70, 120, 1);
+        break;
+      case "movement":
+        break;
+      case "video":
+        num("Render scale", () => s.renderScale, (v) => (s.renderScale = v), 0.5, 1, 0.05);
+        toggle("Shadows", () => s.shadows, (v) => (s.shadows = v));
+        toggle("Show FPS", () => s.showFps, (v) => (s.showFps = v));
+        break;
+      case "pad":
+        num("Look speed (1 to 8)", () => s.pad.look, (v) => (s.pad.look = v), 1, 8, 1);
+        num("Inner deadzone", () => s.pad.deadzone, (v) => (s.pad.deadzone = v), 0, 0.3, 0.01);
+        num("Outer deadzone", () => s.pad.outerDeadzone, (v) => (s.pad.outerDeadzone = v), 0, 0.3, 0.01);
+        num("Response curve", () => s.pad.exponent, (v) => (s.pad.exponent = v), 1, 3, 0.1);
+        toggle("Auto sprint (stick forward)", () => s.pad.autoSprint, (v) => (s.pad.autoSprint = v));
+        toggle("Invert look", () => s.pad.invertY, (v) => (s.pad.invertY = v));
+        break;
+    }
+    const reset = button("RESET THIS PAGE", () => {
+      const d = structuredClone(DEFAULTS);
+      if (this.tab === "mouse") Object.assign(s, { cm360: d.cm360, dpi: d.dpi, invertY: d.invertY, fov: d.fov });
+      else if (this.tab === "video") Object.assign(s, { renderScale: d.renderScale, shadows: d.shadows, showFps: d.showFps });
+      changed();
+      this.showSettings();
+    });
+    const done = button("BACK", () => (back === "pause" ? this.showPause() : this.showStart()), "btn primary");
+    this.setBody(el("div", { class: "title small" }, el("h1", { text: "SETTINGS" })), bar, page, el("div", { class: "row" }, reset, done));
+    this.where = "settings";
+  }
+
+}

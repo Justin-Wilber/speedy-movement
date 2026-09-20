@@ -14,6 +14,7 @@ import { ladderAhead } from "../core/traversal";
 import { clearTraversal } from "../core/traversal";
 import { Hud, type HudState, type TechLine } from "../ui/hud";
 import { loadSettings, saveSettings, degPerCount, type Settings } from "../ui/settings";
+import { Menu, type Place } from "../ui/menu";
 
 const DEG = Math.PI / 180;
 
@@ -39,6 +40,7 @@ export class Game {
   private notice: { text: string; at: number } | null = null;
   private keyHints = true;
   private settings: Settings = loadSettings();
+  private menu: Menu;
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
@@ -51,8 +53,21 @@ export class Game {
       this.tech.push({ name, detail, good, at: this.now });
       if (this.tech.length > 24) this.tech.shift();
     };
-    void ui;
-    canvas.addEventListener("click", () => void this.input.lock());
+    this.menu = new Menu(
+      ui!,
+      this.places(),
+      {
+        play: () => void this.input.lock(),
+        go: (id) => this.go(id),
+        changed: (s) => this.applySettings(s),
+      },
+      this.settings,
+    );
+    this.input.onLockChange = (locked) => {
+      if (locked) this.menu.hide();
+      else if (!this.menu.visible) this.menu.showPause(this.inCourse());
+    };
+    this.input.onLockRefused = () => this.menu.say("The browser did not give the game the mouse. Click again.");
     this.applySettings(this.settings);
     this.enterLab();
     window.addEventListener("keydown", (e) => {
@@ -61,6 +76,13 @@ export class Game {
       if (e.code === "F1") this.keyHints = !this.keyHints;
       void e;
     });
+  }
+
+  /** the places the menu offers */
+  private places(): Place[] {
+    const out: Place[] = [];
+    out.push({ id: "lab", name: "MOVEMENT LAB", blurb: "A yard of stations: climb blocks, a wall run, gaps, a slide ramp, ropes and a speed trap.", card: true, accent: "#2ee6ff" });
+    return out;
   }
 
   /** out of the region you are in: its boxes, ropes and floors out of the world */
