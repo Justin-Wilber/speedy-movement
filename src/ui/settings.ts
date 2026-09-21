@@ -10,6 +10,7 @@ export interface Settings {
   invertY: boolean;
   /** horizontal field of view, degrees, measured at 4:3 */
   fov: number;
+  mantleBoost: boolean;
   /** the drawing buffer against the window's pixels */
   renderScale: number;
   shadows: boolean;
@@ -22,6 +23,7 @@ export const DEFAULTS: Settings = {
   dpi: 800,
   invertY: false,
   fov: 104,
+  mantleBoost: false,
   renderScale: 1,
   shadows: true,
   showFps: false,

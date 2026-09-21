@@ -145,6 +145,7 @@ export class Menu {
         num("Field of view (4:3 horizontal)", () => s.fov, (v) => (s.fov = v), 70, 120, 1);
         break;
       case "movement":
+        toggle("Mantle boost (hold jump to superglide)", () => s.mantleBoost, (v) => (s.mantleBoost = v));
         break;
       case "video":
         num("Render scale", () => s.renderScale, (v) => (s.renderScale = v), 0.5, 1, 0.05);

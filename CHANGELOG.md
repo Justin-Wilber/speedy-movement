@@ -9,6 +9,7 @@ All notable changes. Versions follow semantic versioning.
 - Controller support
 - Settings: cm/360 sensitivity, 4:3 FOV, persisted
 - Menus: start, pause, settings
+- Superglide and the mantle boost
 
 ## 0.1.0 (2026-09-15)
 

@@ -115,6 +115,13 @@ export class Player {
   climbing = false;
   speed = 0;
 
+  /**
+   * The mantle boost: with it on, holding jump through the end of a mantle superglides for you, instead of asking for
+   * a crouch exactly one frame after the jump. The timing is about seven milliseconds at 144 fps, which is a wall
+   * rather than a skill for a lot of people; off (the default) the window is the real one, and the trainer and the
+   * crosshair cue are there to teach it.
+   */
+  mantleBoost = false;
   /** the sideways speed at the last landing, m/s, and when it was: the camera rolls with it */
   landSide = 0;
   landAt = -Infinity;
@@ -133,6 +140,7 @@ export class Player {
   /** when the last jump left the ground (the lurch's window counts from it) */
   lastJumpAt = -Infinity;
   private mantle: Mantle | null = null;
+  private lastDt = 1 / 60;
   private sprintArmedUntil = -Infinity;
   /**
    * Jump fatigue is a STATE plus a timer. The state turns on when you leave the ground with a jump (from the ground, a
@@ -150,6 +158,8 @@ export class Player {
   private attachedAt = -Infinity;
   private lastAttachY = Infinity;
   private lastAttachNormal: WallNormal | null = null;
+
+  private sgJumpFrame = -10;
 
   // ----- fall stun -----
   private stunUntil = -Infinity;
@@ -181,6 +191,8 @@ export class Player {
   private viewDipVel = 0;
   /** speed at the moment of the last landing */
   landingSpeed = 0;
+  /** set on a superglide so the HUD can show it */
+  superglidedAt = -Infinity;
   /**
    * How fast the feet descended across the PREVIOUS frame, m/s, positive going down. slideMove runs before integrate,
    * so a same-frame drop is always zero; this is measured across the last frame instead.
@@ -212,6 +224,16 @@ export class Player {
   /** in a mantle right now */
   get mantling(): boolean {
     return this.mantle !== null;
+  }
+
+  /**
+   * A mantle in progress, for the superglide trainer and the mantle boost cue: when it started, how long it lasts, and
+   * the window at its end in which a jump then a crouch one frame later is a superglide (wider when you sprinted in).
+   */
+  get mantleInfo(): { started: number; duration: number; window: number; remaining: number } | null {
+    const mt = this.mantle;
+    if (!mt) return null;
+    return { started: mt.started, duration: mt.duration, window: mt.sprint ? MOVE.superglideWindow : MOVE.superglideWalkWindow, remaining: mt.started + mt.duration - this.lastNow };
   }
 
   /** the way the movement keys point, flattened (forward with none held) */
@@ -268,6 +290,7 @@ export class Player {
     // ...nor the slide boost's cooldown (a respawn after a slide read as a deadslide), nor a superglide's jump frame or
     // a zip exit
     this.lastSlideEnterAt = -Infinity;
+    this.sgJumpFrame = -10;
     this.zipExitAt = -Infinity;
   }
 
@@ -429,6 +452,7 @@ export class Player {
   update(dt: number, now: number, input: MoveInput): void {
     this.frame++;
     this.lastNow = now;
+    this.lastDt = dt;
     this.prevY = this.pos.y;
 
     const jumpPressed = input.pressedNow("jump");
@@ -445,6 +469,9 @@ export class Player {
     }
 
     if (this.mantle) {
+      // sprinting during a mantle still opens the full superglide window
+      if (input.pressedNow("sprint")) this.mantle.sprint = true;
+      this.checkSuperglide(now, jumpPressed, crouchPressed, input.held("jump"));
       if (this.mantle) {
         this.stepMantle(now);
         this.updateHeights(dt);
@@ -927,6 +954,7 @@ export class Player {
     this.mantle = null;
     // a glide that ends on a ledge is a landing
     // a jump pressed in this mantle's window must not count for the next one
+    this.sgJumpFrame = -10;
     this.onGround = true;
     this.lastGroundAt = now;
     this.landedAt = now;
@@ -934,6 +962,51 @@ export class Player {
     // mantling turns jump fatigue off, and gives back every mid-air rope grab
     this.fatigueOn = false;
     this.zipAirUses = 0;
+  }
+
+  /**
+   * Superglide: jump, then crouch exactly one frame later, in the last superglideWindow of a mantle (superglideWalkWindow
+   * out of a walk). You get a slide boost and a jump at once, in the air, where no ground friction takes it back.
+   */
+  private checkSuperglide(now: number, jumpPressed: boolean, crouchPressed: boolean, jumpHeld = false): void {
+    const mt = this.mantle!;
+    const remaining = mt.started + mt.duration - now;
+    const window = mt.sprint ? MOVE.superglideWindow : MOVE.superglideWalkWindow;
+    // the mantle boost: holding jump into the end of the mantle is the input, and the frame it fires on is the one the
+    // window opens
+    const boosted = this.mantleBoost && (jumpHeld || jumpPressed) && remaining <= window;
+    if (boosted || (crouchPressed && this.sgJumpFrame === this.frame - 1 && remaining <= window + this.lastDt)) {
+      const base = mt.sprint ? MOVE.sprintSpeed : MOVE.speed;
+      const speed = Math.min(base + MOVE.slideSpeedBoost, MOVE.slideSpeedBoostCap);
+      this.sgJumpFrame = -10;
+      this.finishMantle(now);
+      this.vel.set(mt.dirX * speed, 0, mt.dirZ * speed);
+      this.launch(now, MOVE.superglideHeight);
+      this.superglidedAt = now;
+      this.tech("SUPERGLIDE", `${Math.round(speed / HU)} hu/s${boosted ? " (mantle boost)" : ""}`);
+      return;
+    }
+    // the misses, each with what to change
+    if (crouchPressed && jumpPressed) {
+      this.tech("SUPERGLIDE MISS", "jump and crouch on the same frame: crouch one frame later", false);
+      this.sgJumpFrame = -10;
+      return;
+    }
+    if (crouchPressed && this.sgJumpFrame >= 0) {
+      const late = this.frame - this.sgJumpFrame;
+      this.tech("SUPERGLIDE MISS", `crouch ${late} frames after jump (needs exactly 1)`, false);
+      this.sgJumpFrame = -10;
+      return;
+    }
+    if (crouchPressed && remaining <= MOVE.superglideWindow + this.lastDt) {
+      this.tech("SUPERGLIDE MISS", "crouch came before jump: jump first, crouch a frame later", false);
+      return;
+    }
+    if (jumpPressed) {
+      if (remaining <= window) this.sgJumpFrame = this.frame;
+      else if (!mt.sprint && remaining <= MOVE.superglideWindow) this.tech("SUPERGLIDE MISS", "not sprinting into the mantle: the window is 0.01 s", false);
+      else this.tech("SUPERGLIDE MISS", `jump early: ${remaining.toFixed(2)} s of mantle left (window ${window.toFixed(2)})`, false);
+    }
   }
 
   // ---------- zip line ----------

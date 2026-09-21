@@ -1,5 +1,6 @@
 // The mantle: what it takes, what it refuses, and the superglide window at its end.
 import { describe, expect, it, beforeEach } from "vitest";
+import { MOVE } from "../src/core/movement";
 import { Script, Sim, spawn, world } from "./helpers/sim";
 
 beforeEach(() => world());
@@ -27,4 +28,47 @@ describe("mantle", () => {
     expect(sim.p.pos.z).toBeLessThan(-6);
   });
 
+});
+
+describe("superglide", () => {
+  it("launches at the boosted speed when jump then crouch land a frame apart in the window", () => {
+    ledgeAhead(1.6);
+    const sim = runAt(-6, 1.2, 144);
+    sim.until((s) => s.p.mantling, 2);
+    sim.until((s) => (s.p.mantleInfo?.remaining ?? 1) <= MOVE.superglideWindow * 0.5, 2);
+    let named = "";
+    sim.p.onTech = (n) => (named ||= n);
+    sim.input.tap("jump");
+    sim.step();
+    sim.input.hold("crouch");
+    sim.step();
+    expect(named).toBe("SUPERGLIDE");
+    expect(sim.p.onGround).toBe(false);
+    const want = Math.min(MOVE.sprintSpeed + MOVE.slideSpeedBoost, MOVE.slideSpeedBoostCap);
+    expect(sim.p.speed).toBeGreaterThan(want - 0.2);
+  });
+
+  it("names the miss when the crouch comes on the jump's own frame", () => {
+    ledgeAhead(1.6);
+    const sim = runAt(-6, 1.2, 144);
+    sim.until((s) => s.p.mantling, 2);
+    sim.until((s) => (s.p.mantleInfo?.remaining ?? 1) <= MOVE.superglideWindow * 0.5, 2);
+    const said: string[] = [];
+    sim.p.onTech = (n, d) => said.push(`${n}: ${d}`);
+    sim.input.tap("jump").tap("crouch");
+    sim.step();
+    expect(said.some((s) => s.startsWith("SUPERGLIDE MISS"))).toBe(true);
+  });
+
+  it("does it for you with the mantle boost and jump held", () => {
+    ledgeAhead(1.6);
+    const sim = runAt(-6, 1.2, 144);
+    sim.p.mantleBoost = true;
+    sim.until((s) => s.p.mantling, 2);
+    sim.input.hold("jump");
+    let named = "";
+    sim.p.onTech = (n) => (named ||= n === "SUPERGLIDE" ? n : "");
+    sim.until((s) => !s.p.mantling, 2);
+    expect(named).toBe("SUPERGLIDE");
+  });
 });

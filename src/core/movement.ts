@@ -102,6 +102,11 @@ export const MOVE = {
   wallbounceVyTop: m(raw.wallbounceVyTop),
   crouchKickOut: m(raw.crouchKickOut),
 
+  // superglide
+  superglideHeight: m(raw.superglideHeight),
+  superglideWindow: raw.superglideWindow,
+  superglideWalkWindow: raw.superglideWalkWindow,
+
   // fall stun: landing SPEEDS equivalent to free falls of these heights
   fallstunMinSpeed: Math.sqrt(2 * m(raw.gravity) * m(raw.fallstunMinHeight)),
   fallstunMaxSpeed: Math.sqrt(2 * m(raw.gravity) * m(raw.fallstunMaxHeight)),

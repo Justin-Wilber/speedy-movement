@@ -145,6 +145,7 @@ export class Game {
   applySettings(s: Settings): void {
     this.settings = s;
     saveSettings(s);
+    this.player.mantleBoost = s.mantleBoost;
     this.renderer.setQuality({ scale: s.renderScale, shadows: s.shadows });
     this.input.pad.settings = s.pad;
   }
