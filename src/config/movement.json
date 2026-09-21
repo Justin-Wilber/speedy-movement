@@ -6,6 +6,7 @@
   "radius": 16,
   "eyeFromTop": 6,
   "stepHeight": 22,
+  "stepSmoothTime": 0.12,
   "_ground": "Ground movement accelerates toward a target speed in three bands by SPEED, not stance: lowAcceleration below lowSpeed, acceleration up to sprintBandStart, sprintAcceleration above it, each scaled by accelScale. From standing: 120 hu/s in 0.1 s, 200 in 0.3 s, the full sprint in about 1.2 s; stopping from a sprint takes 0.2 s.",
   "speed": 173.5,
   "sprintSpeed": 260,

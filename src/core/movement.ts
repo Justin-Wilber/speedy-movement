@@ -19,6 +19,8 @@ export const MOVE = {
   eyeStand: m(raw.standHeight - raw.eyeFromTop),
   eyeCrouch: m(raw.crouchHeight - raw.eyeFromTop),
   stepHeight: m(raw.stepHeight),
+  /** how long the view takes to catch up with the feet after a step, seconds */
+  stepSmoothTime: raw.stepSmoothTime,
 
   // ground: accelerate-to-target in three bands
   speed: m(raw.speed),

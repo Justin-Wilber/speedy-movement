@@ -13,6 +13,7 @@ All notable changes. Versions follow semantic versioning.
 - Superglide trainer
 - Lurch (tap-strafe)
 - Double jump and wall run
+- Step smoothing, eased mantle path, stable landing dip
 
 ## 0.1.0 (2026-09-15)
 
