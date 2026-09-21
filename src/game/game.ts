@@ -16,8 +16,7 @@ import { Hud, type HudState, type TechLine } from "../ui/hud";
 import { loadSettings, saveSettings, degPerCount, type Settings } from "../ui/settings";
 import { Menu, type Place } from "../ui/menu";
 import { SuperglideTrainer } from "../ui/trainer";
-
-const DEG = Math.PI / 180;
+import { CameraFeel } from "./camerafeel";
 
 /** an input with nothing held, for the frames the menu is up */
 const NO_INPUT: MoveInput = { held: () => false, pressedNow: () => false };
@@ -43,6 +42,7 @@ export class Game {
   private settings: Settings = loadSettings();
   private menu: Menu;
   private trainer = new SuperglideTrainer();
+  private feel = new CameraFeel();
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
@@ -149,6 +149,7 @@ export class Game {
     this.settings = s;
     saveSettings(s);
     this.player.mantleBoost = s.mantleBoost;
+    this.feel.motion = s.cameraMotion;
     this.renderer.setQuality({ scale: s.renderScale, shadows: s.shadows });
     this.input.pad.settings = s.pad;
   }
@@ -206,14 +207,7 @@ export class Game {
     if (playing && input.pressedNow("keyHints")) this.keyHints = !this.keyHints;
 
     // ----- the camera -----
-    this.camera.position.copy(this.player.eyePosition());
-    this.camera.position.y += this.player.viewDip;
-    this.camera.quaternion.copy(this.player.orientation());
-    const vfov = (2 * Math.atan(Math.tan((this.settings.fov * DEG) / 2) * 0.75)) / DEG;
-    if (this.camera.fov !== vfov) {
-      this.camera.fov = vfov;
-      this.camera.updateProjectionMatrix();
-    }
+    this.feel.apply(this.camera, this.player, moveIn, dt, this.now, this.settings.fov);
     this.sky.follow(this.camera);
 
     // ----- the rest of the frame -----

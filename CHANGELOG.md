@@ -14,6 +14,7 @@ All notable changes. Versions follow semantic versioning.
 - Lurch (tap-strafe)
 - Double jump and wall run
 - Step smoothing, eased mantle path, stable landing dip
+- Camera feel: bob, leans, landing, lurch kick
 
 ## 0.1.0 (2026-09-15)
 

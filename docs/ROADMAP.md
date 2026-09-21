@@ -28,6 +28,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M15 | 2026-09-21 | Lurch (tap-strafe) |
 | M16 | 2026-09-21 | Double jump and wall run |
 | M17 | 2026-09-21 | Step smoothing, eased mantle path, stable landing dip |
+| M18 | 2026-09-21 | Camera feel: bob, leans, landing, lurch kick |
 
 ## Next
 

@@ -1,6 +1,8 @@
 // The player's settings: defaults here, their changes in localStorage, read once at start and written on every
 // change. Storage can be missing or throw (a private window, blocked site data), so every read and write is guarded and
 // the game runs on the defaults without it.
+import type { CameraMotion } from "../game/camerafeel";
+import camera from "../config/camera.json";
 import { PAD_DEFAULTS, type PadSettings } from "../input/gamepad";
 
 export interface Settings {
@@ -11,6 +13,7 @@ export interface Settings {
   /** horizontal field of view, degrees, measured at 4:3 */
   fov: number;
   mantleBoost: boolean;
+  cameraMotion: CameraMotion;
   /** the drawing buffer against the window's pixels */
   renderScale: number;
   shadows: boolean;
@@ -22,8 +25,9 @@ export const DEFAULTS: Settings = {
   cm360: 30,
   dpi: 800,
   invertY: false,
-  fov: 104,
+  fov: camera.fovDefault,
   mantleBoost: false,
+  cameraMotion: "normal",
   renderScale: 1,
   shadows: true,
   showFps: false,

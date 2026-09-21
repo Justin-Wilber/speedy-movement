@@ -128,6 +128,16 @@ export class Menu {
       });
       page.append(el("label", {}, el("span", { text: label }), input));
     };
+    const pick = <T extends string>(label: string, get: () => T, set: (v: T) => void, options: Array<[T, string]>) => {
+      const sel = el("select");
+      for (const [v, name] of options) sel.append(el("option", { value: v, text: name }));
+      sel.value = get();
+      sel.addEventListener("change", () => {
+        set(sel.value as T);
+        changed();
+      });
+      page.append(el("label", {}, el("span", { text: label }), sel));
+    };
     const toggle = (label: string, get: () => boolean, set: (v: boolean) => void) => {
       const box = el("input", { type: "checkbox" });
       box.checked = get();
@@ -143,6 +153,11 @@ export class Menu {
         num("Mouse DPI", () => s.dpi, (v) => (s.dpi = v), 100, 32000, 50);
         toggle("Invert look", () => s.invertY, (v) => (s.invertY = v));
         num("Field of view (4:3 horizontal)", () => s.fov, (v) => (s.fov = v), 70, 120, 1);
+        pick("Camera motion", () => s.cameraMotion, (v) => (s.cameraMotion = v), [
+          ["normal", "Normal"],
+          ["minimal", "Minimal"],
+          ["off", "Off"],
+        ]);
         break;
       case "movement":
         toggle("Mantle boost (hold jump to superglide)", () => s.mantleBoost, (v) => (s.mantleBoost = v));
