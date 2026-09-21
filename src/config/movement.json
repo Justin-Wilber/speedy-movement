@@ -126,5 +126,21 @@
   "_view": "The landing dip, the camera only: how far it dips at landDipMaxSpeed and how stiff the spring back is.",
   "landDipMaxSpeed": 700,
   "landDipMetres": 0.12,
-  "landDipRecover": 9
+  "landDipRecover": 9,
+  "_extra": "The project's own moves on top of the base table. doubleJump: a second jump in the air that REPLACES the fall rather than adding to it, height in hu, refused for `grace` seconds after a ground jump. zipTop: where the top of a steep rope puts you down (metres): the first way round the look with floor within `reach`. wallRun: see docs/MOVEMENT.md; minSpeed along the wall to start, carried up to `speed` while forward is held, never above maxSpeed, for at most `duration` seconds (the last `sink` no longer held up), a kick of at least `out` away and `up` hu high with `boost` on top, the same face again only after `sameWall`, no run for `offFor` after a rope or a pull.",
+  "extra": {
+    "doubleJump": {
+      "height": 44,
+      "grace": 0.12
+    },
+    "wallRun": {
+      "seconds": 1.2,
+      "fall": 0.55,
+      "minSpeed": 150,
+      "out": 210,
+      "up": 46,
+      "cooldown": 0.35,
+      "hold": 0.45
+    }
+  }
 }

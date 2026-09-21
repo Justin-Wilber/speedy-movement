@@ -12,6 +12,7 @@ All notable changes. Versions follow semantic versioning.
 - Superglide and the mantle boost
 - Superglide trainer
 - Lurch (tap-strafe)
+- Double jump and wall run
 
 ## 0.1.0 (2026-09-15)
 

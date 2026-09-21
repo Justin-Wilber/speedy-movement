@@ -122,6 +122,8 @@ prompts on screen follow the device in your hands and show Xbox or PlayStation n
 | Wallbounce | jump off a climb low on the wall | three zones by height: a mini-bounce, a wallbounce (more height the lower you are), a plain push |
 | Superglide | jump, then crouch exactly one frame later, at the end of a mantle | a slide boost and a jump at once, in the air where no friction takes it back. A trainer times your presses |
 | Lurch (tap-strafe) | press a direction just after a jump | redirects your velocity: small angles cost almost nothing, wide ones cost speed |
+| Double jump | jump in the air | replaces the fall with a fresh jump, once until the ground, a wall or a rope gives it back |
+| Wall run | jump along a wall and hold forward | holds your height, carries speed from wall to wall round inside corners, up to 3 s; jump to kick off where you look |
 | Zip lines and ropes | E in reach | ride where you look; leave by a jump, a crouch or the end; three grabs in the air before you land |
 
 Every move names itself as you do it: the feed on the right says SUPERGLIDE, WALLBOUNCE or LURCH, and when something does
@@ -175,7 +177,7 @@ npm test
 The suite drives the real controller headlessly through a scripted input and a fixed-rate clock
 (`tests/helpers/sim.ts`). It checks the model against its own numbers: the time to each acceleration band, the stop,
 the crouch, the jump's apex at four frame rates, the slide's boost, cooldown and closed-form friction against a 100 kHz
-integration, the mantle and its refusals, a frame-perfect superglide and its named misses, the climb's reach and its zones, zip line rides.
+integration, the mantle and its refusals, a frame-perfect superglide and its named misses, the climb's reach and its zones, the wall run, zip line rides.
 GitHub Actions type-checks, tests and builds every push.
 
 ## Project layout

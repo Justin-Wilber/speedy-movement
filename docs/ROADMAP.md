@@ -26,6 +26,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M13 | 2026-09-20 | Superglide and the mantle boost |
 | M14 | 2026-09-20 | Superglide trainer |
 | M15 | 2026-09-21 | Lurch (tap-strafe) |
+| M16 | 2026-09-21 | Double jump and wall run |
 
 ## Next
 

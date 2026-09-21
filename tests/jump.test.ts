@@ -1,6 +1,7 @@
 // Jumps: the apex is exact at any frame rate (trapezoidal gravity), coyote time, fatigue, and the extra jump.
 import { describe, expect, it, beforeEach } from "vitest";
 import { MOVE } from "../src/core/movement";
+import { EXTRA } from "../src/core/movement";
 import { Script, Sim, spawn, world } from "./helpers/sim";
 
 beforeEach(() => world());
@@ -57,5 +58,37 @@ describe("jump fatigue", () => {
     });
     expect(top).toBeLessThan(MOVE.jumpHeight * 0.5);
     expect(top).toBeGreaterThan(MOVE.jumpHeight * MOVE.antiMultiJumpHeightFrac * 0.9);
+  });
+});
+
+describe("double jump", () => {
+  it("replaces the fall with a fresh jump of its own height at the top", () => {
+    const sim = new Sim(spawn(), new Script(), 120);
+    sim.run(0.3);
+    sim.input.tap("jump");
+    sim.step();
+    sim.until((s) => s.p.vel.y <= 0);
+    const first = sim.p.pos.y;
+    sim.input.tap("jump");
+    let top = 0;
+    sim.run(2, (s) => {
+      top = Math.max(top, s.p.pos.y);
+    });
+    expect(top).toBeCloseTo(first + EXTRA.doubleJump.height, 1);
+  });
+
+  it("is spent until the ground gives it back", () => {
+    const sim = new Sim(spawn(), new Script(), 120);
+    sim.run(0.3);
+    sim.input.tap("jump");
+    sim.step();
+    sim.run(0.3);
+    sim.input.tap("jump");
+    sim.step();
+    sim.run(0.2);
+    const vy = sim.p.vel.y;
+    sim.input.tap("jump");
+    sim.step();
+    expect(sim.p.vel.y).toBeLessThan(vy);
   });
 });

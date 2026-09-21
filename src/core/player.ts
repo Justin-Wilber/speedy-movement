@@ -18,7 +18,7 @@
 // tests drive it at 30, 60 and 144 frames a second and compare (docs/TESTING.md).
 import * as THREE from "three";
 import type { Action } from "../input/input";
-import { HU, MOVE, jumpVelocityFor } from "./movement";
+import { HU, MOVE, jumpVelocityFor, EXTRA } from "./movement";
 import { slideDecay } from "./movement";
 import { WORLD_SOLIDS } from "./solids";
 import type { Solid } from "./solids";
@@ -107,6 +107,20 @@ export class Player {
   yaw = 0; // degrees, positive = left
   pitch = 0; // degrees, positive = up
   onGround = true;
+  /** the double jump has not been spent since the last ground, wall or rope */
+  private airJumpLeft = true;
+  private wallRun: { nx: number; nz: number; since: number } | null = null;
+  private wallRunEndedAt = -Infinity;
+  /** running a wall right now (the HUD's streaks, the camera's lean) */
+  get onWall(): boolean {
+    return this.wallRun !== null;
+  }
+  /** the wall being run as a side of the view, 1 full on the right to -1 full on the left, 0 off one */
+  get wallSide(): number {
+    if (!this.wallRun) return 0;
+    const y = this.yaw * DEG;
+    return Math.max(-1, Math.min(1, -this.wallRun.nx * Math.cos(y) + this.wallRun.nz * Math.sin(y)));
+  }
   crouchHeld = false;
   /** the actual crouched STATE, which lags the key */
   crouched = false;
@@ -177,6 +191,8 @@ export class Player {
   private zipRegenAt = 0;
   /** a zip line is in reach and in view: the HUD shows the interact prompt */
   zipPrompt = false;
+  /** when the last jump off the ground was (the double jump's grace counts from it) */
+  private groundJumpAt = -Infinity;
 
   /**
    * Called when the controller registers a named piece of tech (a superglide, a wallbounce, a deadslide), so the HUD
@@ -215,6 +231,7 @@ export class Player {
     if (this.zip) return "zip";
     if (this.mantle) return "mantle";
     if (this.climbing) return "climb";
+    if (this.wallRun) return "wall";
     if (this.sliding) return "slide";
     if (!this.onGround) return "air";
     return this.crouched ? "crouch" : "stand";
@@ -271,6 +288,7 @@ export class Player {
     this.mantle = null;
     this.climbing = false;
     this.climbNormal = null;
+    this.wallRun = null;
     this.sliding = false;
     this.crouched = false;
     this.sprinting = false;
@@ -547,10 +565,16 @@ export class Player {
     const coyote = !this.onGround && now - this.lastGroundAt <= MOVE.jumpGracePeriod;
     if (jumpPressed) {
       if (this.climbing) this.climbJump(now, wx, wz, wl, crouchPressed);
+      else if (this.wallRun) this.kickOffWall(now);
       else if (this.onGround || coyote) this.doJump(now, !this.onGround);
+      // (from the ground's jump alone: counted from a wall kick too, a double jump pressed in its first 0.1 s was refused)
+      else if (this.airJumpLeft && now - Math.max(this.lastGroundAt, this.groundJumpAt) > EXTRA.doubleJump.grace) this.doubleJump(now);
       // a jump pressed in the air at a wall you are not on: say why not
       else if (!this.mantle) this.explainNoAttach(wx, wz, wl);
     }
+
+    // ----- the wall run -----
+    this.stepWallRun(now, dt, wx, wz);
 
     // ----- climb -----
     if (!this.climbing) this.tryAttach(now, wx, wz, wl);
@@ -638,7 +662,77 @@ export class Player {
 
   // ---------- jump ----------
 
+  /**
+   * The second jump, in the air, once until you touch ground, a wall or a rope again. It is a jump from a standstill
+   * vertically: it replaces what is left of the fall rather than adding to it, so it always feels like the same jump
+   * however far you have dropped.
+   */
+  private doubleJump(now: number): void {
+    this.airJumpLeft = false;
+    this.vel.y = Math.sqrt(2 * MOVE.gravity * EXTRA.doubleJump.height);
+    this.lastJumpAt = now;
+    this.tech("DOUBLE JUMP", `${Math.round(EXTRA.doubleJump.height / HU)} hu`, true);
+  }
+
+  /**
+   * A run along a wall. You have to be in the air, moving along the wall rather than into it, and fast enough that it
+   * is a run and not a lean. While it holds, gravity is reduced and the wall keeps you at arm's length; it ends on a
+   * jump (which throws you off and along), on the clock, on hitting the ground, or on the wall running out.
+   *
+   * The cooldown is what stops a wall being a ladder: you cannot come back to the same wall immediately, so height is
+   * won by moving along the building rather than by bouncing in place.
+   */
+  private stepWallRun(now: number, dt: number, wx: number, wz: number): void {
+    const W = EXTRA.wallRun;
+    if (this.wallRun) {
+      const spent = now - this.wallRun.since;
+      const still = this.wallNear(MOVE.climbAttachReach);
+      const along = Math.abs(this.vel.x * -this.wallRun.nz + this.vel.z * this.wallRun.nx);
+      const sameWall = !!still && still.nx === this.wallRun.nx && still.nz === this.wallRun.nz;
+      // steering away from the wall is how you say you are done with it: a run that ends because you turned off it is
+      // your decision, and one that ends on a clock is a rule the player cannot see
+      const awayWish = wx * this.wallRun.nx + wz * this.wallRun.nz;
+      if (this.onGround || this.climbing || spent > W.seconds || !sameWall || along < W.minSpeed * 0.5 || awayWish > 0.5) {
+        this.wallRun = null;
+        this.wallRunEndedAt = now;
+        return;
+      }
+      // a share of gravity, and the wall holds you against it
+      this.vel.y += MOVE.gravity * (1 - W.fall) * dt;
+      this.vel.x -= this.wallRun.nx * W.hold;
+      this.vel.z -= this.wallRun.nz * W.hold;
+      return;
+    }
+    if (this.onGround || this.climbing || this.mantle || now - this.wallRunEndedAt < W.cooldown) return;
+    const n = this.wallNear(MOVE.climbAttachReach);
+    if (!n) return;
+    // moving ALONG it, not into it: the part of the velocity in the wall's plane is what a run is made of
+    const along = Math.abs(this.vel.x * -n.nz + this.vel.z * n.nx);
+    if (along < W.minSpeed) return;
+    this.wallRun = { nx: n.nx, nz: n.nz, since: now };
+    this.airJumpLeft = true;
+    this.tech("WALL RUN", `${Math.round(along / HU)} hu/s along it`, true);
+  }
+
+  /** off the wall: up and away from it, and the double jump comes back with it */
+  private kickOffWall(now: number): void {
+    const W = EXTRA.wallRun;
+    const n = this.wallRun;
+    this.wallRun = null;
+    this.wallRunEndedAt = now;
+    if (!n) return;
+    this.vel.x += n.nx * W.out;
+    this.vel.z += n.nz * W.out;
+    this.vel.y = Math.max(this.vel.y, Math.sqrt(2 * MOVE.gravity * W.up));
+    this.airJumpLeft = true;
+    this.lastJumpAt = now;
+    this.tech("WALL KICK", `${Math.round(W.out / HU)} hu/s off it`, true);
+  }
+
   private doJump(now: number, coyote: boolean): void {
+    // leaving the ground arms the double jump
+    this.airJumpLeft = true;
+    this.groundJumpAt = now;
     let height = this.sliding ? MOVE.slideJumpHeight : MOVE.jumpHeight;
 
     // Jump fatigue: only while the fatigue state is on, and never for a coyote jump. 30% height for 0.15 s after
@@ -956,6 +1050,7 @@ export class Player {
     // (nor over the edge of the play area, with the body's width: it ended there and the next frame snapped you back)
     const b = this.bounds;
     if (toX < b.minX + r || toX > b.maxX - r || toZ < b.minZ + r || toZ > b.maxZ - r) return false;
+    this.wallRun = null;
     this.mantle = {
       fromX: this.pos.x,
       fromY: feet,
@@ -1109,6 +1204,8 @@ export class Player {
   private mountZip(now: number, target: ZipTarget): void {
     const { line, s } = target;
     // a rope gives the double jump back, as the ground and a wall do, and a wall run ends on it
+    this.airJumpLeft = true;
+    this.wallRun = null;
     const abx = line.b.x - line.a.x;
     const aby = line.b.y - line.a.y;
     const abz = line.b.z - line.a.z;
@@ -1534,6 +1631,8 @@ export class Player {
       this.onGround = true;
       this.lastGroundAt = now;
       // the ground gives the double jump back, as a wall and a rope do
+      this.airJumpLeft = true;
+      this.wallRun = null;
     } else if (wasOnGround && this.vel.y <= 0 && this.pos.y - ground <= MOVE.stepHeight) {
       // Step down, so a staircase or a ramp does not make you briefly airborne.
       this.pos.y = ground;
