@@ -78,6 +78,8 @@ export const MOVE = {
   mantleDurationAbove: raw.mantleDurationAbove,
   mantleDurationHigh: raw.mantleDurationHigh,
   mantleInputDot: raw.mantleInputDot,
+  /** how much of the speed you arrive at a ledge with comes out on top of it */
+  mantleCarry: raw.mantleCarry,
 
   // climb
   climbSpeed: m(raw.climbSpeed),

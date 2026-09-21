@@ -61,6 +61,7 @@
   "mantleDurationAbove": 0.5,
   "mantleDurationHigh": 0.35,
   "mantleInputDot": 0.643,
+  "mantleCarry": 0.55,
   "_climb": "The wall climb: you climb at climbSpeed while pushing into a wall you face within 45.57 degrees, inside a climb space measured from where you left the ground, at most climbAttachOffset above where you attached, then a small end boost. A jump off it depends on how high you are in the space: the bottom climbMiniZone is a mini-bounce, up to climbGreenZoneTop a wallbounce (more height the lower you are), above that a plain push.",
   "climbSpeed": 225,
   "climbSideSpeed": 258,

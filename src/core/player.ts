@@ -990,7 +990,11 @@ export class Player {
   private finishMantle(now: number): void {
     const mt = this.mantle!;
     this.pos.set(mt.toX, mt.toY, mt.toZ);
-    this.vel.set(0, 0, 0);
+    // Some of the speed you arrived with comes out on top, along the way you were facing. It used to be none: you
+    // reached the ledge standing still and built it again, which made a run of ledges read as a series of climbs rather
+    // than one movement. Capped at a sprint, so a slide into a ledge does not throw you off the far side of it.
+    const carry = Math.min(mt.entry, MOVE.sprintSpeed) * MOVE.mantleCarry;
+    this.vel.set(mt.dirX * carry, 0, mt.dirZ * carry);
     this.mantle = null;
     // a glide that ends on a ledge is a landing
     // a jump pressed in this mantle's window must not count for the next one

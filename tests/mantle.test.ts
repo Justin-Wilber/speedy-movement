@@ -28,6 +28,13 @@ describe("mantle", () => {
     expect(sim.p.pos.z).toBeLessThan(-6);
   });
 
+  it("carries some of the speed you arrived with over the top", () => {
+    ledgeAhead(1.6);
+    const sim = runAt(-6);
+    sim.until((s) => s.p.mantling, 2);
+    sim.until((s) => !s.p.mantling, 2);
+    expect(Math.hypot(sim.p.vel.x, sim.p.vel.z)).toBeGreaterThan(0.3 * MOVE.mantleCarry * MOVE.sprintSpeed);
+  });
 });
 
 describe("superglide", () => {
