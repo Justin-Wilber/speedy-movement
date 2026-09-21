@@ -11,6 +11,7 @@ All notable changes. Versions follow semantic versioning.
 - Menus: start, pause, settings
 - Superglide and the mantle boost
 - Superglide trainer
+- Lurch (tap-strafe)
 
 ## 0.1.0 (2026-09-15)
 

@@ -25,6 +25,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M12 | 2026-09-19 | Menus: start, pause, settings |
 | M13 | 2026-09-20 | Superglide and the mantle boost |
 | M14 | 2026-09-20 | Superglide trainer |
+| M15 | 2026-09-21 | Lurch (tap-strafe) |
 
 ## Next
 

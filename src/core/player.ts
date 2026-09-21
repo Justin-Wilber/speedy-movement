@@ -122,6 +122,9 @@ export class Player {
    * crosshair cue are there to teach it.
    */
   mantleBoost = false;
+  /** when the last lurch was, and which way it turned (+1 right of where you were going): the camera kicks with it */
+  lurchAt = -Infinity;
+  lurchSide = 0;
   /** the sideways speed at the last landing, m/s, and when it was: the camera rolls with it */
   landSide = 0;
   landAt = -Infinity;
@@ -159,6 +162,7 @@ export class Player {
   private lastAttachY = Infinity;
   private lastAttachNormal: WallNormal | null = null;
 
+  private lurchFrame = -1;
   private sgJumpFrame = -10;
 
   // ----- fall stun -----
@@ -563,6 +567,7 @@ export class Player {
       const c = wl > 0 ? this.clipWishToWalls(wx, wz) : { wx, wz, wl };
       this.slideMove(dt, c.wx, c.wz, c.wl);
     } else {
+      this.tryLurch(now, input, wx, wz, wl);
       this.airMove(dt, wx, wz, wl);
     }
 
@@ -697,6 +702,41 @@ export class Player {
     this.fatigueOn = true;
     // Coyote time is consumed by jumping.
     this.lastGroundAt = -Infinity;
+  }
+
+  // ---------- lurch ----------
+
+  /**
+   * Lurch: pressing a direction inside lurchGraceMax of a jump redirects velocity. Only a PRESS counts (not a release,
+   * not a key held since before the jump), the new direction is the combination of every direction held at that moment,
+   * and the strength is full for lurchGraceMin then falls linearly to zero. The redirect blends the velocity toward
+   * (speed x new direction), which is why a wide lurch costs speed and the small angles of a tap-strafe cost almost
+   * none. Above lurchSpeedCap it stops working.
+   */
+  private tryLurch(now: number, input: MoveInput, wx: number, wz: number, wl: number): void {
+    if (this.lurchFrame === this.frame) return;
+    const pressed = input.pressedNow("forward") || input.pressedNow("back") || input.pressedNow("left") || input.pressedNow("right");
+    if (!pressed) return;
+    const since = now - this.lastJumpAt;
+    if (since < 0 || since > MOVE.lurchGraceMax) return;
+    this.lurchFrame = this.frame;
+    const h = this.hSpeed();
+    if (h < 1e-3 || h > MOVE.lurchSpeedCap) return;
+    if (wl === 0) return; // opposing keys: a null lurch
+    const fade = since <= MOVE.lurchGraceMin ? 1 : 1 - (since - MOVE.lurchGraceMin) / (MOVE.lurchGraceMax - MOVE.lurchGraceMin);
+    const f = Math.min(MOVE.lurchMaxFraction, MOVE.lurchStrength * fade);
+    const ox = this.vel.x;
+    const oz = this.vel.z;
+    this.vel.x += f * (h * wx - this.vel.x);
+    this.vel.z += f * (h * wz - this.vel.z);
+    const cross = ox * this.vel.z - oz * this.vel.x;
+    const turned = Math.abs(Math.atan2(cross, ox * this.vel.x + oz * this.vel.z)) / DEG;
+    if (turned >= 1) {
+      this.tech("LURCH", `${Math.round(turned)} deg, ${Math.round((this.hSpeed() / h) * 100)}% speed`);
+      // the camera kicks with it: which way, and how hard, from the turn itself
+      this.lurchAt = now;
+      this.lurchSide = Math.sign(cross) * Math.min(1, turned / 60);
+    }
   }
 
   // ---------- climb ----------

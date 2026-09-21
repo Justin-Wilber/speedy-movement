@@ -102,6 +102,13 @@ export const MOVE = {
   wallbounceVyTop: m(raw.wallbounceVyTop),
   crouchKickOut: m(raw.crouchKickOut),
 
+  // lurch
+  lurchGraceMin: raw.lurchGraceMin,
+  lurchGraceMax: raw.lurchGraceMax,
+  lurchStrength: raw.lurchStrength,
+  lurchMaxFraction: raw.lurchMaxFraction,
+  lurchSpeedCap: m(raw.lurchSpeedCap),
+
   // superglide
   superglideHeight: m(raw.superglideHeight),
   superglideWindow: raw.superglideWindow,

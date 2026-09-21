@@ -121,6 +121,7 @@ prompts on screen follow the device in your hands and show Xbox or PlayStation n
 | Wall climb | run or jump at a wall and hold forward | a climb space measured from where you left the ground and an attach offset; leave it with a jump |
 | Wallbounce | jump off a climb low on the wall | three zones by height: a mini-bounce, a wallbounce (more height the lower you are), a plain push |
 | Superglide | jump, then crouch exactly one frame later, at the end of a mantle | a slide boost and a jump at once, in the air where no friction takes it back. A trainer times your presses |
+| Lurch (tap-strafe) | press a direction just after a jump | redirects your velocity: small angles cost almost nothing, wide ones cost speed |
 | Zip lines and ropes | E in reach | ride where you look; leave by a jump, a crouch or the end; three grabs in the air before you land |
 
 Every move names itself as you do it: the feed on the right says SUPERGLIDE, WALLBOUNCE or LURCH, and when something does
