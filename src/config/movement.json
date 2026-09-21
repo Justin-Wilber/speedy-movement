@@ -50,6 +50,7 @@
   "slideJumpGraceTime": 0.24,
   "slideBoostCooldown": 2,
   "slideMaxAngleDot": 0.6,
+  "slideTurn": 55,
   "slideSlopeAccelScale": 1,
   "slideSlopeMaxSpeed": 560,
   "slideFovScale": 1.1,

@@ -66,6 +66,8 @@ export const MOVE = {
   slideJumpGraceTime: raw.slideJumpGraceTime,
   slideBoostCooldown: raw.slideBoostCooldown,
   slideMaxAngleDot: raw.slideMaxAngleDot,
+  /** how fast a slide can be steered, radians a second */
+  slideTurn: (raw.slideTurn * Math.PI) / 180,
   slideSlopeAccelScale: raw.slideSlopeAccelScale,
   slideSlopeMaxSpeed: m(raw.slideSlopeMaxSpeed),
   slideFovScale: raw.slideFovScale,
