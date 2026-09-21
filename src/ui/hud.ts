@@ -5,6 +5,7 @@
 // what is on screen is exactly what that object says and a screenshot of a state can be reasoned about.
 import type * as THREE from "three";
 import cfg from "../config/hud.json";
+import type { TrainerHud } from "./trainer";
 
 const C = cfg.colors;
 
@@ -27,6 +28,9 @@ export interface HudState {
   fps: number | null;
   /** the keys, on the left, until hidden */
   keyHints: Array<[string, string]> | null;
+  trainer: TrainerHud | null;
+  /** the superglide window is open: a ring on the crosshair */
+  cue: boolean;
   /** the lab's speed trap, for a few seconds after it reads */
   trap: { speed: number; age: number } | null;
   /** the camera, for anything placed in the world (a training marker) */
@@ -92,6 +96,7 @@ export class Hud {
     this.drawNotice(s);
     this.drawTrap(s);
     this.drawHints(s);
+    this.drawTrainer(s);
     if (s.fps !== null) this.text(`${Math.round(s.fps)} FPS`, this.w - 16 * this.u, 28 * this.u, 600, 18 * this.u, C.dim, "right");
   }
 
@@ -108,7 +113,13 @@ export class Hud {
     c.beginPath();
     c.arc(cx, cy, 2 * u, 0, Math.PI * 2);
     c.fill();
-    void s;
+    if (s.cue) {
+      c.strokeStyle = C.good;
+      c.lineWidth = 2.5 * u;
+      c.beginPath();
+      c.arc(cx, cy, 14 * u, 0, Math.PI * 2);
+      c.stroke();
+    }
   }
 
   /** the speed: big, bottom centre, in m/s with km/h under it and a bar to the slide's cap */
@@ -193,6 +204,42 @@ export class Hud {
       y += 24 * u;
     }
     this.text("hide these: /", x + 4 * u, y, 500, 14 * u, C.dim);
+  }
+
+  /** the superglide trainer's bar: time runs left to right, the right edge is the mantle's end */
+  private drawTrainer(s: HudState): void {
+    const t = s.trainer;
+    if (!t) return;
+    const c = this.ctx;
+    const u = this.u;
+    const cx = this.w / 2;
+    const w = 320 * u;
+    const y = this.h * 0.6;
+    const x0 = cx - w / 2;
+    c.globalAlpha = t.live ? 1 : Math.max(0, 1 - Math.max(0, t.age - 1.8) / 0.7);
+    const xAt = (before: number) => x0 + w * (1 - Math.max(0, Math.min(t.span, before)) / t.span);
+    c.fillStyle = "rgba(0,0,0,0.55)";
+    c.fillRect(x0, y, w, 12 * u);
+    c.fillStyle = "rgba(125,220,138,0.55)";
+    c.fillRect(xAt(t.window), y, x0 + w - xAt(t.window), 12 * u);
+    // a good glide puts the two marks one frame apart: JUMP's label a row above CROUCH's so neither hides the other
+    const mark = (before: number | null, label: string, col: string, lift: number) => {
+      if (before === null) return;
+      const x = xAt(before);
+      c.fillStyle = col;
+      c.fillRect(x - 1.5 * u, y - (6 + lift) * u, 3 * u, (24 + lift) * u);
+      this.text(label, x, y - (9 + lift) * u, 700, 13 * u, col, "center");
+    };
+    mark(t.jump, "JUMP", C.gold, 0);
+    mark(t.crouch, "CROUCH", "#8fd8ff", 0);
+    const verdict = t.result === "SUPERGLIDE" ? `SUPERGLIDE${t.frames !== null ? `  ·  ${t.frames} FRAME${t.frames === 1 ? "" : "S"}` : ""}` : t.result === "MISS" ? `MISS  ·  ${t.reason}` : "";
+    if (verdict) this.text(verdict, cx, y + 36 * u, 700, 18 * u, t.result === "SUPERGLIDE" ? C.good : C.bad, "center");
+    // the last ten tries
+    t.tries.forEach((ok, i) => {
+      c.fillStyle = ok ? C.good : C.bad;
+      c.fillRect(x0 + i * 12 * u, y + 46 * u, 8 * u, 8 * u);
+    });
+    c.globalAlpha = 1;
   }
 
 }

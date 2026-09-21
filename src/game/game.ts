@@ -15,6 +15,7 @@ import { clearTraversal } from "../core/traversal";
 import { Hud, type HudState, type TechLine } from "../ui/hud";
 import { loadSettings, saveSettings, degPerCount, type Settings } from "../ui/settings";
 import { Menu, type Place } from "../ui/menu";
+import { SuperglideTrainer } from "../ui/trainer";
 
 const DEG = Math.PI / 180;
 
@@ -41,6 +42,7 @@ export class Game {
   private keyHints = true;
   private settings: Settings = loadSettings();
   private menu: Menu;
+  private trainer = new SuperglideTrainer();
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
@@ -52,6 +54,7 @@ export class Game {
     this.player.onTech = (name, detail, good) => {
       this.tech.push({ name, detail, good, at: this.now });
       if (this.tech.length > 24) this.tech.shift();
+      this.trainer.onTech(name, detail);
     };
     this.menu = new Menu(
       ui!,
@@ -214,6 +217,7 @@ export class Game {
     this.sky.follow(this.camera);
 
     // ----- the rest of the frame -----
+    this.trainer.update(this.now, this.player, moveIn);
     this.hud.draw(this.hudState());
     this.renderer.render();
     input.endFrame();
@@ -242,6 +246,8 @@ export class Game {
       notice: this.notice,
       fps: this.settings.showFps ? this.fpsAvg : null,
       keyHints: this.keyHints ? hints : null,
+      trainer: this.trainer.hud(this.now),
+      cue: this.trainer.cue,
       trap: trap ? { speed: trap.speed, age: this.now - trap.at } : null,
       camera: this.camera,
     };

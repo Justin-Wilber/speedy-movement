@@ -10,6 +10,7 @@ All notable changes. Versions follow semantic versioning.
 - Settings: cm/360 sensitivity, 4:3 FOV, persisted
 - Menus: start, pause, settings
 - Superglide and the mantle boost
+- Superglide trainer
 
 ## 0.1.0 (2026-09-15)
 
