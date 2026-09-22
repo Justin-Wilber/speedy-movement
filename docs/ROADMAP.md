@@ -14,7 +14,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M6 | 2026-09-15 | Wall climb and wallbounce zones |
 | M7 | 2026-09-15 | Zip lines and ropes |
 
-## In progress
+## v0.2.0 (2026-09-21)
 
 | # | Date | Milestone |
 | --- | --- | --- |
@@ -29,6 +29,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M16 | 2026-09-21 | Double jump and wall run |
 | M17 | 2026-09-21 | Step smoothing, eased mantle path, stable landing dip |
 | M18 | 2026-09-21 | Camera feel: bob, leans, landing, lurch kick |
+| M19 | 2026-09-21 | Frame-rate independence held by tests |
 
 ## Next
 

@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow semantic versioning.
 
-## Unreleased
+## 0.2.0 (2026-09-21)
 
 - The Movement Lab: the yard, the speed strip, the slide ramp, ledges, the tower and its ropes
 - HUD: speedometer, tech feed, prompts, key list
@@ -15,6 +15,7 @@ All notable changes. Versions follow semantic versioning.
 - Double jump and wall run
 - Step smoothing, eased mantle path, stable landing dip
 - Camera feel: bob, leans, landing, lurch kick
+- Frame-rate independence held by tests
 
 ## 0.1.0 (2026-09-15)
 
