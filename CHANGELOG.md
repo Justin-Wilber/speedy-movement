@@ -2,6 +2,10 @@
 
 All notable changes. Versions follow semantic versioning.
 
+## Unreleased
+
+- Movement profile v2: lighter gravity, more air control, taller climb
+
 ## 0.2.0 (2026-09-21)
 
 - The Movement Lab: the yard, the speed strip, the slide ramp, ledges, the tower and its ropes

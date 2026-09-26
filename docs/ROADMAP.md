@@ -31,6 +31,12 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M18 | 2026-09-21 | Camera feel: bob, leans, landing, lurch kick |
 | M19 | 2026-09-21 | Frame-rate independence held by tests |
 
+## In progress
+
+| # | Date | Milestone |
+| --- | --- | --- |
+| M20 | 2026-09-26 | Movement profile v2: lighter gravity, more air control, taller climb |
+
 ## Next
 
 - A replay viewer for the ghost: scrub your best run and watch it from a free camera.
