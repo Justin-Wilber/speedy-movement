@@ -20,12 +20,14 @@ import * as THREE from "three";
 import type { Action } from "../input/input";
 import { HU, MOVE, jumpVelocityFor, EXTRA } from "./movement";
 import { slideDecay } from "./movement";
-import { WORLD_SOLIDS } from "./solids";
+import { solidsIn } from "./solidgrid";
 import type { Solid } from "./solids";
 import { floorAt } from "./floors";
 import { ZIPLINES, type Zipline } from "./traversal";
 
 const DEG = Math.PI / 180;
+/** the grid's answer, reused (overlapping copies what it keeps out of it) */
+const NEAR: Solid[] = [];
 
 /** metres a body may touch a box by without being in it */
 const SKIN = 1e-7;
@@ -360,7 +362,8 @@ export class Player {
   /** solids whose footprint the player's circle overlaps at this position */
   private overlapping(x: number, z: number, r: number): Solid[] {
     const out: Solid[] = [];
-    for (const s of WORLD_SOLIDS) {
+    // the boxes near (solidgrid.ts), not every box in the world
+    for (const s of solidsIn(x - r, x + r, z - r, z + r, NEAR)) {
       // (a hair's skin: pushed out to a face, a body could still round to inside it, and the next axis then "hit"
       // that wall and threw you along it, 1.2 to 4.1 m in a frame)
       if (x + r > s.minX + SKIN && x - r < s.maxX - SKIN && z + r > s.minZ + SKIN && z - r < s.maxZ - SKIN) out.push(s);

@@ -7,6 +7,7 @@ All notable changes. Versions follow semantic versioning.
 - Movement profile v2: lighter gravity, more air control, taller climb
 - Speed pass: sprint 14 m/s, slide cap 16 m/s
 - Auto-climb
+- Spatial grid for collision and rays
 
 ## 0.2.0 (2026-09-21)
 

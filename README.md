@@ -161,6 +161,8 @@ A few decisions carry most of the feel, and each is written up in [docs/adr](doc
 - **Collision that cannot be outrun.** A move longer than the body's radius is tested along its way, a radius at a
   time, so a 0.1 s hitch at a sprint cannot carry the body through a thin wall. A body found inside something is
   pushed to the nearest free spot found three faces deep, never further than a throw.
+- **A uniform grid** under the collision list (8 m cells, a per-query stamp to hand each box back once), so a step
+  queries the dozen boxes near it rather than the city's 145,000.
 - **Tech that names itself.** The controller reports every named move and every near miss through one callback, with
   the reason. The HUD's feed, the superglide trainer and the audio all listen to it.
 
@@ -177,7 +179,7 @@ npm test
 The suite drives the real controller headlessly through a scripted input and a fixed-rate clock
 (`tests/helpers/sim.ts`). It checks the model against its own numbers: the time to each acceleration band, the stop,
 the crouch, the jump's apex at four frame rates, the slide's boost, cooldown and closed-form friction against a 100 kHz
-integration, the mantle and its refusals, a frame-perfect superglide and its named misses, the climb's reach and its zones, the wall run, zip line rides.
+integration, the mantle and its refusals, a frame-perfect superglide and its named misses, the climb's reach and its zones, the wall run, zip line rides, and the collision grid against brute force on thousands of random boxes and rays.
 GitHub Actions type-checks, tests and builds every push.
 
 ## Project layout
