@@ -378,6 +378,21 @@ export class Player {
     return best;
   }
 
+  /** a wall in reach that stands above a mantle's height: one to climb, not to step over (auto-climb) */
+  private tallWallAhead(): boolean {
+    const feet = this.pos.y;
+    const reach = MOVE.climbAttachReach;
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      for (const s of this.overlapping(this.pos.x + dx * reach, this.pos.z + dz * reach, MOVE.radius)) if (s.top > feet + MOVE.mantleHeight && this.blocks(s, feet, this.height)) return true;
+    }
+    return false;
+  }
+
   /** does a box stand in the way of a body from `feet` up `height`: above a step, and below the head */
   private blocks(s: Solid, feet: number, height: number): boolean {
     return s.top > feet + MOVE.stepHeight + 1e-4 && s.base < feet + height - 1e-4;
@@ -691,6 +706,9 @@ export class Player {
     this.airJumpLeft = false;
     this.vel.y = Math.sqrt(2 * MOVE.gravity * EXTRA.doubleJump.height);
     this.lastJumpAt = now;
+    // The second jump starts the climb's space afresh from here, so a jump, a double jump and a climb go a storey
+    // higher than a climb from the ground: the city's two-storey roofs are built for exactly that chain.
+    this.climbBaseline = this.pos.y;
     this.tech("DOUBLE JUMP", `${Math.round(EXTRA.doubleJump.height / HU)} hu`, true);
   }
 
@@ -859,10 +877,12 @@ export class Player {
    * Attach to a wall. You must already be off the ground, face the wall within 45.57 degrees, be pushing into it (input
    * or momentum), and be inside the climb space. After letting go you cannot reattach to the same wall until you drop
    * below your previous attach point.
+   * Run into a wall taller than a mantle and you climb it without a jump (auto-climb).
    */
   private tryAttach(now: number, wx: number, wz: number, wl: number): void {
     if (this.climbing || this.mantle || this.sliding) return;
-    if (this.onGround) return;
+    // on the ground only for an auto-climb, and only up a wall too tall to mantle
+    if (this.onGround && !this.tallWallAhead()) return;
     // on the ground, the climb's space is measured from where you stand
     if (this.onGround) this.climbBaseline = this.pos.y;
     const { fx, fz } = this.look();

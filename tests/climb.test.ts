@@ -21,7 +21,7 @@ function climbAt(top: number, jumpAt: number | null = 1): Sim {
 
 describe("climb", () => {
   it("climbs a wall too tall to mantle and pulls you over the top", () => {
-    const sim = climbAt(3.5);
+    const sim = climbAt(5, null);
     let climbed = false;
     sim.until((s) => {
       climbed ||= s.p.climbing;
