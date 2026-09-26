@@ -9,7 +9,6 @@ beforeEach(() => world());
 /** sprint for `seconds`, then crouch: the sim, sliding */
 function slideFromSprint(fps = 120, seconds = 2.5): Sim {
   const sim = new Sim(spawn(), new Script().hold("forward"), fps);
-  sim.input.tap("sprint");
   sim.run(seconds);
   sim.input.hold("crouch");
   sim.step();

@@ -160,6 +160,12 @@ export class Menu {
         ]);
         break;
       case "movement":
+        pick("Sprint", () => s.sprintMode, (v) => (s.sprintMode = v), [
+          ["always", "Always (any direction)"],
+          ["auto", "Auto (forward)"],
+          ["hold", "Hold the key"],
+          ["toggle", "Press to sprint"],
+        ]);
         toggle("Mantle boost (hold jump to superglide)", () => s.mantleBoost, (v) => (s.mantleBoost = v));
         break;
       case "video":

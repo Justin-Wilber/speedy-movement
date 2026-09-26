@@ -12,7 +12,6 @@ function runBeside(): Sim {
     [-4, 1.0, -6, 10, 0, 1],
   ]);
   const sim = new Sim(spawn(0.55, 1, 8), new Script().hold("forward"), 120);
-  sim.input.tap("sprint");
   sim.until((s) => s.p.pos.z <= -5.5, 3);
   sim.input.tap("jump");
   return sim;

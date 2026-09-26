@@ -11,7 +11,6 @@ const ledgeAhead = (top: number, z0 = -6) => world([[-5, 5, z0 - 4, z0, 0, top]]
 /** run at the ledge from 3 m behind the spawn, jump at `jumpAt` metres from the face, keep forward held */
 function runAt(face: number, jumpAt = 1.2, fps = 120): Sim {
   const sim = new Sim(spawn(0, 0, 3), new Script().hold("forward"), fps);
-  sim.input.tap("sprint");
   sim.until((s) => s.p.pos.z <= face + jumpAt);
   sim.input.tap("jump");
   return sim;

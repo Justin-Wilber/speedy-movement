@@ -148,6 +148,7 @@ export class Game {
   applySettings(s: Settings): void {
     this.settings = s;
     saveSettings(s);
+    this.player.sprintMode = s.sprintMode;
     this.player.mantleBoost = s.mantleBoost;
     this.feel.motion = s.cameraMotion;
     this.renderer.setQuality({ scale: s.renderScale, shadows: s.shadows });

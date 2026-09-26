@@ -1,6 +1,7 @@
 // The player's settings: defaults here, their changes in localStorage, read once at start and written on every
 // change. Storage can be missing or throw (a private window, blocked site data), so every read and write is guarded and
 // the game runs on the defaults without it.
+import type { SprintMode } from "../core/player";
 import type { CameraMotion } from "../game/camerafeel";
 import camera from "../config/camera.json";
 import { PAD_DEFAULTS, type PadSettings } from "../input/gamepad";
@@ -12,6 +13,7 @@ export interface Settings {
   invertY: boolean;
   /** horizontal field of view, degrees, measured at 4:3 */
   fov: number;
+  sprintMode: SprintMode;
   mantleBoost: boolean;
   cameraMotion: CameraMotion;
   /** the drawing buffer against the window's pixels */
@@ -26,6 +28,7 @@ export const DEFAULTS: Settings = {
   dpi: 800,
   invertY: false,
   fov: camera.fovDefault,
+  sprintMode: "always",
   mantleBoost: false,
   cameraMotion: "normal",
   renderScale: 1,

@@ -45,6 +45,11 @@ export interface MoveInput {
 }
 
 export type Stance = "stand" | "crouch" | "slide" | "air" | "mantle" | "climb" | "zip" | "wall";
+/**
+ * always: any way you move is a sprint. auto: moving forward is a sprint. hold: hold the key. toggle: press it once and
+ * it stays armed for sprintBuffer seconds until you move forward, then for as long as you keep running.
+ */
+export type SprintMode = "toggle" | "hold" | "auto" | "always";
 
 interface Mantle {
   fromX: number;
@@ -129,6 +134,7 @@ export class Player {
   climbing = false;
   speed = 0;
 
+  sprintMode: SprintMode = "always";
   /**
    * The mantle boost: with it on, holding jump through the end of a mantle superglides for you, instead of asking for
    * a crouch exactly one frame after the jump. The timing is about seven milliseconds at 144 fps, which is a wall
@@ -628,8 +634,21 @@ export class Player {
    * up to 45 degrees either side, which is what W plus A or D gives.
    */
   private updateSprint(now: number, input: MoveInput, fwd: number, side: number): void {
-    void side;
+    // always (the default): any way you move is a sprint. Fast is the point of this game, and a walk key is one more
+    // thing to hold for no reward.
+    if (this.sprintMode === "always") {
+      this.sprinting = (fwd !== 0 || side !== 0) && !this.crouched && !this.sliding;
+      return;
+    }
     const blocked = this.crouched || this.sliding;
+    if (this.sprintMode === "auto") {
+      this.sprinting = fwd > 0 && !blocked;
+      return;
+    }
+    if (this.sprintMode === "hold") {
+      this.sprinting = input.held("sprint") && fwd > 0 && !blocked;
+      return;
+    }
     if (input.pressedNow("sprint")) this.sprintArmedUntil = now + MOVE.sprintBuffer;
     const wasSprinting = this.sprinting;
     // a sprint interrupted by letting go of forward is over

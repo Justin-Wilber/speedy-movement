@@ -61,6 +61,7 @@ export const OPEN = { minX: -5000, maxX: 5000, minZ: -5000, maxZ: 5000 };
 export function spawn(x = 0, y = 0, z = 0, yaw = 0): Player {
   const p = new Player(OPEN);
   p.teleport(x, y, z, yaw);
+  p.sprintMode = "always";
   return p;
 }
 

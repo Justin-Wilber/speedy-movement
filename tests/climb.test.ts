@@ -12,7 +12,6 @@ const wallAhead = (top: number) => world([[-6, 6, -40, -4, 0, top]]);
 function climbAt(top: number, jumpAt: number | null = 1): Sim {
   wallAhead(top);
   const sim = new Sim(spawn(0, 0, 2), new Script().hold("forward"), 120);
-  sim.input.tap("sprint");
   if (jumpAt !== null) {
     sim.until((s) => s.p.pos.z <= -4 + jumpAt);
     sim.input.tap("jump");

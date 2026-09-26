@@ -9,14 +9,12 @@ beforeEach(() => world());
 /** seconds to accelerate from rest to `v` with forward held, at `fps` */
 function timeTo(v: number, fps: number): number {
   const sim = new Sim(spawn(), new Script().hold("forward"), fps);
-  sim.input.tap("sprint");
   return sim.until((s) => s.p.speed >= v - 1e-6);
 }
 
 describe("ground acceleration", () => {
   it("reaches the sprint, and no more", () => {
     const sim = new Sim(spawn(), new Script().hold("forward"));
-    sim.input.tap("sprint");
     sim.run(3);
     expect(sim.p.sprinting).toBe(true);
     expect(sim.p.speed).toBeCloseTo(MOVE.sprintSpeed, 6);
@@ -41,7 +39,6 @@ describe("ground acceleration", () => {
 describe("stopping", () => {
   it("stops from a sprint at the deceleration rate", () => {
     const sim = new Sim(spawn(), new Script().hold("forward"), 120);
-    sim.input.tap("sprint");
     sim.run(3);
     sim.input.release("forward");
     const t = sim.until((s) => s.p.speed < 1e-6);
