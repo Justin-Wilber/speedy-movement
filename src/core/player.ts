@@ -24,8 +24,11 @@ import { solidsIn } from "./solidgrid";
 import type { Solid } from "./solids";
 import { floorAt } from "./floors";
 import { ZIPLINES, type Zipline } from "./traversal";
+import abilities from "../config/abilities.json";
 
 const DEG = Math.PI / 180;
+/** LEAP's glide: look level to travel far, look down to fall fast (abilities.json leap.glide) */
+const GLIDE = abilities.leap.glide;
 /** the grid's answer, reused (overlapping copies what it keeps out of it) */
 const NEAR: Solid[] = [];
 
@@ -227,6 +230,11 @@ export class Player {
    */
   private descentRate = 0;
   private prevY = 0;
+  /**
+   * LEAP's glide (the abilities set it at the leap's top and end it after leap.glideSeconds): falling slowly and
+   * steering freely, and a soft landing.
+   */
+  gliding = false;
 
   constructor(private bounds: Bounds) {}
 
@@ -289,6 +297,7 @@ export class Player {
   teleport(x: number, y: number, z: number, yaw: number, pitch = 0): void {
     this.pos.set(x, y, z);
     this.vel.set(0, 0, 0);
+    this.gliding = false;
     // the view arrives with the body: a step's catch-up is about a step
     this.stepSmooth = 0;
     this.yaw = yaw;
@@ -349,6 +358,7 @@ export class Player {
   impulse(vx: number, vy: number, vz: number): void {
     if (this.zip) return;
     // (out of a glide: a pad or an ability throws you as it would in the air)
+    this.gliding = false;
     this.mantle = null;
     this.climbing = false;
     this.climbNormal = null;
@@ -669,6 +679,15 @@ export class Player {
     // gravity. Plain Euler put a 56 hu jump's apex at 57 hu at 144 fps, and the error grows as the frame rate drops.
     const vyStart = this.vel.y;
     if (!this.climbing) this.vel.y -= MOVE.gravity * dt;
+    if (this.gliding && !this.onGround) {
+      // The glide, in two states: where you look is the trade between falling and travelling. Level is a glide, the
+      // long way to a far roof; straight down is a dive, the fast way onto the place under you.
+      const k = Math.max(0, Math.min(1, (GLIDE.flatPitch - this.pitch) / (GLIDE.flatPitch - GLIDE.downPitch)));
+      this.vel.y = Math.max(this.vel.y, -(GLIDE.glideFall + (GLIDE.diveFall - GLIDE.glideFall) * k));
+      const across = GLIDE.glideSpeed + (GLIDE.diveSpeed - GLIDE.glideSpeed) * k;
+      this.vel.x = wx * across;
+      this.vel.z = wz * across;
+    }
     this.integrate(dt, now, vyStart);
 
     // Non-upward climbing has a timer: after climbNonUpwardTime, anything slower than climbUpwardThreshold upward
@@ -927,7 +946,7 @@ export class Player {
    * Run into a wall taller than a mantle and you climb it without a jump (auto-climb).
    */
   private tryAttach(now: number, wx: number, wz: number, wl: number): void {
-    if (this.climbing || this.mantle || this.sliding) return;
+    if (this.climbing || this.mantle || this.sliding || this.gliding) return;
     // on the ground only for an auto-climb, and only up a wall too tall to mantle
     if (this.onGround && !this.tallWallAhead()) return;
     // on the ground, the climb's space is measured from where you stand
@@ -1186,6 +1205,7 @@ export class Player {
     this.vel.set(mt.dirX * carry, 0, mt.dirZ * carry);
     this.mantle = null;
     // a glide that ends on a ledge is a landing
+    this.gliding = false;
     // a jump pressed in this mantle's window must not count for the next one
     this.sgJumpFrame = -10;
     this.onGround = true;
@@ -1300,6 +1320,7 @@ export class Player {
     // a rope gives the double jump back, as the ground and a wall do, and a wall run ends on it
     this.airJumpLeft = true;
     this.wallRun = null;
+    this.gliding = false;
     const abx = line.b.x - line.a.x;
     const aby = line.b.y - line.a.y;
     const abz = line.b.z - line.a.z;
@@ -1772,6 +1793,14 @@ export class Player {
       this.climbNormal = null;
     }
     this.landingSpeed = impact;
+    if (this.gliding) {
+      // the end of a glide: on your feet, no stun, no slide, a small dip
+      this.gliding = false;
+      this.vel.x = 0;
+      this.vel.z = 0;
+      this.viewDip -= MOVE.landDipMetres;
+      return;
+    }
 
     // Fall stun: none below fallstunMinSpeed, a full fallstunMaxDuration and all horizontal speed lost at
     // fallstunMaxSpeed, quadratic between.

@@ -6,6 +6,20 @@
     "distance": 26,
     "seconds": 0.14
   },
+  "leap": {
+    "_note": "Straight up `height` metres with some of your momentum, then a glide down for at most `glideSeconds`: look level to travel (glideSpeed across, glideFall down), look down to dive (diveSpeed across, diveFall down), any pitch between blends the two. The glide ends on any landing.",
+    "cooldown": 16,
+    "height": 16,
+    "glideSeconds": 6,
+    "glide": {
+      "flatPitch": 0,
+      "downPitch": -80,
+      "glideFall": 12,
+      "diveFall": 30,
+      "glideSpeed": 14,
+      "diveSpeed": 5
+    }
+  },
   "grapple": {
     "_note": "A line to the first surface along the look within `range`; it pulls you there at `speed` until you are within `arrive` of the hook, you start a climb, or `maxSeconds` pass. Nothing in reach and the cooldown is not spent.",
     "cooldown": 10,

@@ -12,6 +12,7 @@ All notable changes. Versions follow semantic versioning.
 - Jump pads
 - Ability framework and DASH
 - GRAPPLE
+- LEAP and the glide
 
 ## 0.2.0 (2026-09-21)
 

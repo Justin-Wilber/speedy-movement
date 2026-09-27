@@ -23,10 +23,13 @@ export type AbilityEvent =
 
 const D = cfg.dash;
 const G = cfg.grapple;
+const L = cfg.leap;
 
 export class AbilityRuntime {
   /** where a grapple pulls you, and when it gives out */
   pull: { to: THREE.Vector3; until: number } | null = null;
+  private leaping = false;
+  private glideUntil = -Infinity;
   onEvent: ((e: AbilityEvent) => void) | null = null;
 
   constructor(
@@ -42,6 +45,8 @@ export class AbilityRuntime {
   /** everything in flight ends: a teleport, a respawn, a level change */
   cancel(): void {
     this.pull = null;
+    this.leaping = false;
+    this.player.gliding = false;
   }
 
   private refuse(id: AbilityId, why: string): void {
@@ -84,6 +89,12 @@ export class AbilityRuntime {
         this.onEvent?.({ kind: "dash", from, to: p.pos.clone() });
         break;
       }
+      case "leap": {
+        p.impulse(p.vel.x * 0.3, Math.sqrt(2 * MOVE.gravity * L.height), p.vel.z * 0.3);
+        this.leaping = true;
+        this.onEvent?.({ kind: "leap", at: p.pos.clone() });
+        break;
+      }
       case "grapple": {
         const hit = solidHit(eye, fwd, G.range);
         if (!Number.isFinite(hit) || hit >= G.range) {
@@ -123,5 +134,13 @@ export class AbilityRuntime {
         p.vel.set(to.x, to.y + 1.5, to.z);
       }
     }
+    // LEAP: at the top, the glide
+    if (this.leaping && !p.onGround && p.vel.y <= 0) {
+      this.leaping = false;
+      p.gliding = true;
+      this.glideUntil = now + L.glideSeconds;
+      this.onEvent?.({ kind: "glide" });
+    } else if (this.leaping && p.onGround && p.vel.y <= 0) this.leaping = false;
+    if (p.gliding && now > this.glideUntil) p.gliding = false;
   }
 }

@@ -43,6 +43,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M25 | 2026-09-27 | Jump pads |
 | M26 | 2026-09-27 | Ability framework and DASH |
 | M27 | 2026-09-27 | GRAPPLE |
+| M28 | 2026-09-27 | LEAP and the glide |
 
 ## Next
 

@@ -14,6 +14,7 @@ export interface AbilityDef {
 export const ABILITIES: readonly AbilityDef[] = [
   { id: "dash", name: "DASH", blurb: "A fast blink the way you look, your momentum kept." },
   { id: "grapple", name: "GRAPPLE", blurb: "A line that pulls you to a surface." },
+  { id: "leap", name: "LEAP", blurb: "Straight up about four storeys, then glide." },
 ];
 
 export const abilityDef = (id: string): AbilityDef | null => ABILITIES.find((a) => a.id === id) ?? null;

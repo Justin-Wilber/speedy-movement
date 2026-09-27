@@ -85,3 +85,23 @@ describe("GRAPPLE", () => {
     expect(sim.p.pos.z).toBeLessThan(-20 + cfg.grapple.arrive + 1);
   });
 });
+
+describe("LEAP", () => {
+  it("goes up its height and glides down slower than a fall", () => {
+    const { sim, use, rt } = rig("leap");
+    use();
+    let top = 0;
+    let glided = false;
+    for (let i = 0; i < 2400 && !(glided && sim.p.onGround); i++) {
+      sim.step();
+      rt.step(sim.t);
+      top = Math.max(top, sim.p.pos.y);
+      if (sim.p.gliding) {
+        glided = true;
+        expect(sim.p.vel.y).toBeGreaterThanOrEqual(-cfg.leap.glide.diveFall - 1e-6);
+      }
+    }
+    expect(glided).toBe(true);
+    expect(top).toBeCloseTo(cfg.leap.height, 0);
+  });
+});
