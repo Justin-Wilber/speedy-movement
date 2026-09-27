@@ -39,6 +39,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M21 | 2026-09-26 | Speed pass: sprint 14 m/s, slide cap 16 m/s |
 | M22 | 2026-09-26 | Auto-climb |
 | M23 | 2026-09-26 | Spatial grid for collision and rays |
+| M24 | 2026-09-26 | Lab stations |
 
 ## Next
 

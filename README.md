@@ -134,7 +134,8 @@ not happen it says why (`NO WALL: look at it (52 deg off, 45 max)`, `SUPERGLIDE 
 ### The Movement Lab
 
 A walled yard of stations, each a move to practise: a speed strip with distance marks and a speed trap, a slide ramp
-at the angle a slide gains speed on, superglide ledges, a tower with a rope up its face and a zip line down the yard.
+at the angle a slide gains speed on, superglide ledges, a tower with a rope up its face and a zip line down the yard, climb blocks of 2, 4 and 8 m, a long wall to wall run along, gap decks a storey up and a tall wall marked with the
+wallbounce's window.
 
 ## How it works
 

@@ -8,6 +8,7 @@ All notable changes. Versions follow semantic versioning.
 - Speed pass: sprint 14 m/s, slide cap 16 m/s
 - Auto-climb
 - Spatial grid for collision and rays
+- Lab stations
 
 ## 0.2.0 (2026-09-21)
 

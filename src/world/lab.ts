@@ -15,6 +15,7 @@ import { WORLD_SOLIDS, solidFrom } from "../core/solids";
 import { MOVE } from "../core/movement";
 import { PAL, boxMesh, emissive, gridded, textPanel } from "./geo";
 import { ZIPLINES } from "../core/traversal";
+import { LADDERS } from "../core/traversal";
 import type { Player } from "../core/player";
 import type { Region } from "./region";
 
@@ -153,6 +154,53 @@ export function buildLab(): Lab {
   ropeBetween(zipFrom, zipTo);
   for (const p of [zipFrom, zipTo]) solid(0.3, p.y + 0.3 - (p === zipFrom ? T.h : 0), 0.3, p.x, p === zipFrom ? T.h : 0, p.z, emissive(PAL.cyan, 1.2));
   sign("THE TOWER\nE on the rope rides it up. From the top, the zip line back down the yard: E to grab, jump or crouch to let go.", tx, 3.2, T.z1 + 0.06, 4.4, 1.8, "#2ee6ff");
+
+  // ---------- climb blocks ----------
+  const C = cfg.climbs;
+  C.xs.forEach((x, i) => {
+    const h = C.heights[i];
+    solid(C.w, h, C.d, x, 0, C.z, wallMat);
+    glow(C.w, 0.08, 0.1, x, h - 0.2, C.z + C.d / 2 + 0.05, PAL.cyan, 2);
+    const n = textPanel(`${h} m`, 1.4, 0.6, { color: "#2ee6ff" });
+    n.position.set(x, Math.min(h - 0.6, 1.4), C.z + C.d / 2 + 0.03);
+    group.add(n);
+  });
+  // a ladder on the storey block: rungs that say "climb here" (the climb is the ordinary wall climb)
+  {
+    const x = C.xs[cfg.ladder.block];
+    const h = C.heights[cfg.ladder.block];
+    const z = C.z + C.d / 2;
+    LADDERS.push({ x, z, nx: 0, nz: 1, base: 0, top: h, width: 0.6 });
+    const rail = emissive(PAL.amber, 1.2);
+    for (const s of [-0.28, 0.28]) group.add(boxMesh(0.05, h + 0.9, 0.05, x + s, 0, z + 0.06, rail));
+    for (let y = 0.3; y < h + 0.6; y += 0.3) group.add(boxMesh(0.56, 0.03, 0.03, x, y, z + 0.06, rail));
+  }
+  sign("CLIMB\n2 m: a mantle. 4 m: run at it and hold forward. 8 m: double jump, then climb.", C.xs[1], 2.6, C.z + C.d / 2 + 4, 3.6, 1.6);
+
+  // ---------- the wall-run wall ----------
+  const WR = cfg.wall;
+  solid(WR.t, WR.h, WR.z0 - WR.z1, WR.x, 0, (WR.z0 + WR.z1) / 2, wallMat);
+  for (const side of [-1, 1]) glow(0.04, 0.1, WR.z0 - WR.z1, WR.x + side * (WR.t / 2 + 0.02), 2.2, (WR.z0 + WR.z1) / 2, PAL.blue, 2);
+  sign("WALL RUN\nJump at the wall running along it and hold forward. Jump to kick off. Either side.", WR.x - 2.6, 2.6, WR.z0 + 1.5, 3.4, 1.6, "#3b8bff");
+
+  // ---------- gap decks ----------
+  const G = cfg.gaps;
+  const gx = (G.x0 + G.x1) / 2;
+  for (const [z0, z1] of G.decks) {
+    solid(G.x1 - G.x0, G.y, z0 - z1, gx, 0, (z0 + z1) / 2, platMat);
+    glow(G.x1 - G.x0, 0.05, 0.12, gx, G.y, z1 + 0.06, PAL.green, 1.6);
+  }
+  // a stair up to the first deck, each rise under a step's height
+  for (let i = 0; i < Math.ceil(G.y / 0.5); i++) solid(G.x1 - G.x0, 0.5 * (i + 1), 1, gx, 0, G.stairFrom - i - 0.5, coverMat);
+  sign("GAPS\nA storey up: 4 m (a jump), then 6 m (a double jump).", G.x0 - 1.5, 2.4, G.stairFrom - 3, 3.2, 1.4, "#7ddc8a", -Math.PI / 2);
+
+  // ---------- the bounce wall ----------
+  const B = cfg.bounce;
+  solid(B.x1 - B.x0, B.h, B.z1 - B.z0, (B.x0 + B.x1) / 2, 0, (B.z0 + B.z1) / 2, wallMat);
+  // the green zone's top over the floor after a ground jump: where a jump off the climb still gets its full bounce
+  const greenTop = MOVE.jumpHeight + MOVE.climbGreenZoneTop;
+  glow(B.x1 - B.x0, 0.06, 0.08, (B.x0 + B.x1) / 2, greenTop, B.z1 + 0.04, PAL.green, 2.2);
+  sign("WALLBOUNCE\nJump and climb, then jump off before the green line: height and distance. Above it, only a push.", (B.x0 + B.x1) / 2, 4.8, B.z1 + 0.05, 4, 1.7, "#7ddc8a");
 
   // ---------- light ----------
   const sun = new THREE.DirectionalLight(0xffe2c4, 2.6);
