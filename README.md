@@ -125,6 +125,7 @@ prompts on screen follow the device in your hands and show Xbox or PlayStation n
 | Double jump | jump in the air | replaces the fall with a fresh jump, once until the ground, a wall or a rope gives it back |
 | Wall run | jump along a wall and hold forward | holds your height, carries speed from wall to wall round inside corners, up to 3 s; jump to kick off where you look |
 | Zip lines and ropes | E in reach | ride where you look; leave by a jump, a crouch or the end; three grabs in the air before you land |
+| Jump pads | step on one | up the pad's column, then carried over the roof's edge onto it |
 
 Every move names itself as you do it: the feed on the right says SUPERGLIDE, WALLBOUNCE or LURCH, and when something does
 not happen it says why (`NO WALL: look at it (52 deg off, 45 max)`, `SUPERGLIDE MISS: crouch 3 frames after jump`).
@@ -134,7 +135,7 @@ not happen it says why (`NO WALL: look at it (52 deg off, 45 max)`, `SUPERGLIDE 
 ### The Movement Lab
 
 A walled yard of stations, each a move to practise: a speed strip with distance marks and a speed trap, a slide ramp
-at the angle a slide gains speed on, superglide ledges, a tower with a rope up its face and a zip line down the yard, climb blocks of 2, 4 and 8 m, a long wall to wall run along, gap decks a storey up and a tall wall marked with the
+at the angle a slide gains speed on, superglide ledges, a tower with a rope up its face and a zip line down the yard, a roof pad, climb blocks of 2, 4 and 8 m, a long wall to wall run along, gap decks a storey up and a tall wall marked with the
 wallbounce's window.
 
 ## How it works

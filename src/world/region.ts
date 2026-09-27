@@ -4,6 +4,7 @@
 import type * as THREE from "three";
 import type { Bounds, Player } from "../core/player";
 import type { Look } from "./sky";
+import type { Pad } from "../core/pads";
 
 export interface Spawn {
   x: number;
@@ -23,6 +24,7 @@ export interface Region {
   lookOverride?: Partial<Look>;
   /** how strongly this place blooms */
   bloom: number;
+  pads: Pad[];
   /** put the place's boxes, ropes and floors into the world, for a place that keeps them between visits */
   mount?(): void;
   /** a frame of the place's own things (a speed trap, a course's doors); after the player has moved */

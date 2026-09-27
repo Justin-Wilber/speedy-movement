@@ -325,6 +325,24 @@ export class Player {
     this.zipExitAt = -Infinity;
   }
 
+  /**
+   * Thrown (a jump pad, an ability): this velocity at once, off the ground, out of any slide, climb or mantle. Not a
+   * jump: no fatigue, no lurch window.
+   */
+  impulse(vx: number, vy: number, vz: number): void {
+    if (this.zip) return;
+    // (out of a glide: a pad or an ability throws you as it would in the air)
+    this.mantle = null;
+    this.climbing = false;
+    this.climbNormal = null;
+    // (off the wall, but not kept off it: a pad's throw straight into a wall run is a chain)
+    this.wallRun = null;
+    this.endSlide();
+    this.vel.set(vx, vy, vz);
+    this.onGround = false;
+    this.lastGroundAt = -Infinity;
+  }
+
   /** change the area the player is kept inside (the lab, a course, the city) */
   setBounds(b: Bounds): void {
     this.bounds = b;

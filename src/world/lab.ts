@@ -16,6 +16,7 @@ import { MOVE } from "../core/movement";
 import { PAL, boxMesh, emissive, gridded, textPanel } from "./geo";
 import { ZIPLINES } from "../core/traversal";
 import { LADDERS } from "../core/traversal";
+import type { Pad } from "../core/pads";
 import type { Player } from "../core/player";
 import type { Region } from "./region";
 
@@ -155,6 +156,22 @@ export function buildLab(): Lab {
   for (const p of [zipFrom, zipTo]) solid(0.3, p.y + 0.3 - (p === zipFrom ? T.h : 0), 0.3, p.x, p === zipFrom ? T.h : 0, p.z, emissive(PAL.cyan, 1.2));
   sign("THE TOWER\nE on the rope rides it up. From the top, the zip line back down the yard: E to grab, jump or crouch to let go.", tx, 3.2, T.z1 + 0.06, 4.4, 1.8, "#2ee6ff");
 
+  // the roof pad beside the tower: up its column, and across onto the roof once you are over its edge
+  const pads: Pad[] = [];
+  {
+    const [px, pz] = cfg.tower.pad;
+    const g = MOVE.gravity;
+    const up = Math.sqrt(2 * g * (cfg.tower.h + 1.6));
+    pads.push({ x: px, z: pz, y: 0, up, dx: -4.6, dz: 0, over: cfg.tower.h + 0.4 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.07, 8, 40), emissive(PAL.green, 2.6));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(px, 0.06, pz);
+    group.add(ring);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, cfg.tower.h + 2, 24, 1, true), new THREE.MeshBasicMaterial({ color: PAL.green, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.set(px, (cfg.tower.h + 2) / 2, pz);
+    group.add(beam);
+  }
+
   // ---------- climb blocks ----------
   const C = cfg.climbs;
   C.xs.forEach((x, i) => {
@@ -229,6 +246,7 @@ export function buildLab(): Lab {
     spawn: { x: cfg.spawn.x, y: 0, z: cfg.spawn.z, yaw: cfg.spawn.yaw },
     look: "dusk",
     bloom: 0.45,
+    pads,
     fallY: -20,
     trap: null,
     update(now: number, _dt: number, p: Player) {

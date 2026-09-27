@@ -1,0 +1,10 @@
+{
+  "_note": "Jump pads (src/core/pads.ts). `reach`: how close to a pad's middle the feet must be, metres; `windowReach` for a window pad, which is aimed and so smaller; `standOn`: how near its floor the feet must be. `cooldown`: seconds before a pad throws the same player again. `settle`: seconds on the ground after a throw before a carry still to come is dropped. A launch pad with no `up` of its own throws `launchSpeed` along its direction and `launchUp` up.",
+  "reach": 1.7,
+  "windowReach": 1.2,
+  "standOn": 0.5,
+  "cooldown": 1,
+  "settle": 0.3,
+  "launchSpeed": 20,
+  "launchUp": 16
+}

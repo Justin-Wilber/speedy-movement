@@ -9,6 +9,7 @@ All notable changes. Versions follow semantic versioning.
 - Auto-climb
 - Spatial grid for collision and rays
 - Lab stations
+- Jump pads
 
 ## 0.2.0 (2026-09-21)
 

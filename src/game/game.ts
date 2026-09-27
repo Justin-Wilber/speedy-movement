@@ -17,6 +17,7 @@ import { loadSettings, saveSettings, degPerCount, type Settings } from "../ui/se
 import { Menu, type Place } from "../ui/menu";
 import { SuperglideTrainer } from "../ui/trainer";
 import { CameraFeel } from "./camerafeel";
+import { stepPads, newPadState } from "../core/pads";
 
 /** an input with nothing held, for the frames the menu is up */
 const NO_INPUT: MoveInput = { held: () => false, pressedNow: () => false };
@@ -43,6 +44,7 @@ export class Game {
   private menu: Menu;
   private trainer = new SuperglideTrainer();
   private feel = new CameraFeel();
+  private padState = newPadState();
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
@@ -199,6 +201,8 @@ export class Game {
 
     // ----- the body -----
     this.player.update(dt, this.now, moveIn);
+    if (this.region && stepPads(this.region.pads, this.padState, this.player, this.now)) {
+    }
     this.region?.update?.(this.now, dt, this.player);
     // out of the world: back to the start
     if (this.region && this.player.pos.y < this.region.fallY) {
