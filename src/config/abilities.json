@@ -5,5 +5,13 @@
     "cooldown": 12,
     "distance": 26,
     "seconds": 0.14
+  },
+  "grapple": {
+    "_note": "A line to the first surface along the look within `range`; it pulls you there at `speed` until you are within `arrive` of the hook, you start a climb, or `maxSeconds` pass. Nothing in reach and the cooldown is not spent.",
+    "cooldown": 10,
+    "range": 35,
+    "speed": 26,
+    "arrive": 2,
+    "maxSeconds": 1.6
   }
 }

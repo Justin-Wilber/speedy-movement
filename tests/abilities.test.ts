@@ -65,3 +65,23 @@ describe("DASH", () => {
     expect(sim.p.speed).toBeGreaterThan(v * 0.9);
   });
 });
+
+describe("GRAPPLE", () => {
+  it("with nothing in reach is refused and not spent", () => {
+    const { slots, use, events, sim } = rig("grapple");
+    use();
+    expect(events.at(-1)).toMatchObject({ kind: "refused" });
+    expect(slots.left(sim.t)).toBe(0);
+  });
+
+  it("pulls you to the surface it hooks", () => {
+    const { sim, use, rt } = rig("grapple");
+    world([[-10, 10, -21, -20, 0, 30]]);
+    use();
+    for (let i = 0; i < 240 && rt.pull; i++) {
+      sim.step();
+      rt.step(sim.t);
+    }
+    expect(sim.p.pos.z).toBeLessThan(-20 + cfg.grapple.arrive + 1);
+  });
+});

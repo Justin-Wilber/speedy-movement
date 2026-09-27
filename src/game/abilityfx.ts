@@ -15,8 +15,13 @@ interface Fading {
 
 export class AbilityFx {
   private fading: Fading[] = [];
+  private line: THREE.Mesh;
+  private lineTo: THREE.Vector3 | null = null;
 
   constructor(private scene: THREE.Scene) {
+    this.line = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 6), new THREE.MeshBasicMaterial({ color: PAL.cyan, toneMapped: false }));
+    this.line.visible = false;
+    scene.add(this.line);
   }
 
   show(e: AbilityEvent, now: number): void {
@@ -34,6 +39,12 @@ export class AbilityFx {
         this.fading.push({ obj: m, born: now, life: 0.35 });
         break;
       }
+      case "grapple":
+        this.lineTo = e.to.clone();
+        break;
+      case "grappleEnd":
+        this.lineTo = null;
+        break;
       case "slamLand": {
         // a shockwave across the floor
         const m = new THREE.Mesh(new THREE.RingGeometry(0.6, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: PAL.magenta, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
@@ -48,8 +59,6 @@ export class AbilityFx {
   }
 
   update(now: number, p: Player, rt: AbilityRuntime): void {
-    void p;
-    void rt;
     for (let i = this.fading.length - 1; i >= 0; i--) {
       const f = this.fading[i];
       const t = (now - f.born) / f.life;
@@ -62,6 +71,17 @@ export class AbilityFx {
       }
       (f.obj.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.85;
       if (f.grow) f.obj.scale.setScalar(1 + t * f.grow);
+    }
+    if (this.lineTo && rt.pull) {
+      const a = p.pos.clone().setY(p.pos.y + 1.3);
+      const b = this.lineTo;
+      this.line.visible = true;
+      this.line.position.copy(a).add(b).multiplyScalar(0.5);
+      this.line.scale.set(1, a.distanceTo(b), 1);
+      this.line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    } else {
+      this.line.visible = false;
+      this.lineTo = null;
     }
   }
 }

@@ -11,6 +11,7 @@ All notable changes. Versions follow semantic versioning.
 - Lab stations
 - Jump pads
 - Ability framework and DASH
+- GRAPPLE
 
 ## 0.2.0 (2026-09-21)
 

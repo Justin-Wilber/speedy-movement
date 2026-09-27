@@ -22,8 +22,11 @@ export type AbilityEvent =
   | { kind: "refused"; id: AbilityId; why: string };
 
 const D = cfg.dash;
+const G = cfg.grapple;
 
 export class AbilityRuntime {
+  /** where a grapple pulls you, and when it gives out */
+  pull: { to: THREE.Vector3; until: number } | null = null;
   onEvent: ((e: AbilityEvent) => void) | null = null;
 
   constructor(
@@ -38,6 +41,7 @@ export class AbilityRuntime {
 
   /** everything in flight ends: a teleport, a respawn, a level change */
   cancel(): void {
+    this.pull = null;
   }
 
   private refuse(id: AbilityId, why: string): void {
@@ -48,7 +52,6 @@ export class AbilityRuntime {
   use(now: number, eye: THREE.Vector3, fwd: THREE.Vector3): void {
     const p = this.player;
     const id = this.slots.equipped;
-    void eye;
     // what cannot go off where you are does not spend its cooldown: on a rope a LEAP or a SLAM cannot lift you, and a
     // climb takes GRAPPLE's pull away
     if (p.onZip && id !== "dash") return this.refuse(id, "NOT ON A ROPE");
@@ -81,6 +84,17 @@ export class AbilityRuntime {
         this.onEvent?.({ kind: "dash", from, to: p.pos.clone() });
         break;
       }
+      case "grapple": {
+        const hit = solidHit(eye, fwd, G.range);
+        if (!Number.isFinite(hit) || hit >= G.range) {
+          this.slots.refund();
+          return this.refuse(id, "NOTHING IN REACH");
+        }
+        const to = eye.clone().addScaledVector(fwd, Math.max(0, hit - 0.4));
+        this.pull = { to, until: now + G.maxSeconds };
+        this.onEvent?.({ kind: "grapple", from: p.pos.clone(), to: to.clone() });
+        break;
+      }
     }
   }
 
@@ -94,7 +108,20 @@ export class AbilityRuntime {
 
   /** one frame of whatever is in flight */
   step(now: number): void {
-    // a DASH is one frame: nothing stays in flight
-    void now;
+    const p = this.player;
+    // GRAPPLE: a pull along the line until you arrive, start a climb, or it gives out
+    if (this.pull) {
+      const to = this.pull.to.clone().sub(p.pos);
+      const dist = to.length();
+      if (dist < G.arrive || now > this.pull.until || p.climbing) {
+        this.pull = null;
+        this.onEvent?.({ kind: "grappleEnd" });
+      } else {
+        p.pulledOff(now);
+        to.multiplyScalar(G.speed / dist);
+        // a little lift, so a pull along a floor does not drag the feet
+        p.vel.set(to.x, to.y + 1.5, to.z);
+      }
+    }
   }
 }

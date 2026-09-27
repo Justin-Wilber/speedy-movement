@@ -138,6 +138,7 @@ One equipped at a time (Settings, Movement), on F, Q or LB, each with a cooldown
 | Ability | What it does |
 | --- | --- |
 | DASH | a 26 m blink the way you look, up and down too, to the farthest spot a body fits; your momentum kept |
+| GRAPPLE | a line to the first surface within 35 m; it pulls you there |
 
 An ability that cannot go off where you are (DASH with no room, GRAPPLE with nothing in reach) does not spend its
 cooldown. Settings has a practice switch with no cooldowns.

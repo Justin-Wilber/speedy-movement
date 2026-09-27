@@ -360,6 +360,15 @@ export class Player {
     this.lastGroundAt = -Infinity;
   }
 
+  /**
+   * Off a wall run by something stronger, and not back on it for a moment. A pull held to the wall had the run write
+   * over it, and stopped 31 m short of where it was aimed.
+   */
+  pulledOff(now: number): void {
+    void now;
+    this.wallRun = null;
+  }
+
   /** change the area the player is kept inside (the lab, a course, the city) */
   setBounds(b: Bounds): void {
     this.bounds = b;
