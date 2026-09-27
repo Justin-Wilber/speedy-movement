@@ -33,6 +33,7 @@ export interface HudState {
   cue: boolean;
   /** the lab's speed trap, for a few seconds after it reads */
   trap: { speed: number; age: number } | null;
+  ability: { name: string; key: string; left: number; fraction: number } | null;
   /** the camera, for anything placed in the world (a training marker) */
   camera: THREE.Camera;
 }
@@ -96,6 +97,7 @@ export class Hud {
     this.drawNotice(s);
     this.drawTrap(s);
     this.drawHints(s);
+    this.drawAbility(s);
     this.drawTrainer(s);
     if (s.fps !== null) this.text(`${Math.round(s.fps)} FPS`, this.w - 16 * this.u, 28 * this.u, 600, 18 * this.u, C.dim, "right");
   }
@@ -204,6 +206,32 @@ export class Hud {
       y += 24 * u;
     }
     this.text("hide these: /", x + 4 * u, y, 500, 14 * u, C.dim);
+  }
+
+  /** the ability: its name and key, and a ring that fills back as the cooldown runs */
+  private drawAbility(s: HudState): void {
+    const a = s.ability;
+    if (!a) return;
+    const c = this.ctx;
+    const u = this.u;
+    const x = 90 * u;
+    const y = this.h - 96 * u;
+    const r = 36 * u;
+    c.fillStyle = C.plate;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+    c.lineWidth = 5 * u;
+    c.strokeStyle = "rgba(255,255,255,0.15)";
+    c.beginPath();
+    c.arc(x, y, r - 4 * u, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = a.left > 0 ? C.dim : C.accent;
+    c.beginPath();
+    c.arc(x, y, r - 4 * u, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - a.fraction));
+    c.stroke();
+    this.text(a.left > 0 ? a.left.toFixed(1) : a.key, x, y + 8 * u, 700, 24 * u, a.left > 0 ? C.dim : C.text, "center");
+    this.text(a.name, x, y + r + 24 * u, 700, 20 * u, a.left > 0 ? C.dim : C.accent, "center");
   }
 
   /** the superglide trainer's bar: time runs left to right, the right edge is the mantle's end */

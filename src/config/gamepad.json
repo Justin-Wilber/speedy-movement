@@ -15,6 +15,7 @@
     "crouch": "B",
     "interact": "X",
     "restart": "Y",
+    "ability": "LB",
     "sprint": "L3",
     "keyHints": "RIGHT",
     "menu": "START"

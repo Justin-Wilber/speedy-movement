@@ -99,6 +99,7 @@ npm run preview     # serve that build at http://localhost:4173/
 | Space / wheel up | jump; again in the air for the double jump |
 | Ctrl / C | crouch; at speed, slide |
 | E | grab a zip line or rope |
+| F / Q | use your ability |
 | R | back to the start (of the course you are in) |
 | / | show or hide the key list |
 | Esc | menu and settings |
@@ -129,6 +130,17 @@ prompts on screen follow the device in your hands and show Xbox or PlayStation n
 
 Every move names itself as you do it: the feed on the right says SUPERGLIDE, WALLBOUNCE or LURCH, and when something does
 not happen it says why (`NO WALL: look at it (52 deg off, 45 max)`, `SUPERGLIDE MISS: crouch 3 frames after jump`).
+
+### Abilities
+
+One equipped at a time (Settings, Movement), on F, Q or LB, each with a cooldown:
+
+| Ability | What it does |
+| --- | --- |
+| DASH | a 26 m blink the way you look, up and down too, to the farthest spot a body fits; your momentum kept |
+
+An ability that cannot go off where you are (DASH with no room, GRAPPLE with nothing in reach) does not spend its
+cooldown. Settings has a practice switch with no cooldowns.
 
 ## The places
 

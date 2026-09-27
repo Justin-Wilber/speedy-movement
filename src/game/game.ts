@@ -18,6 +18,9 @@ import { Menu, type Place } from "../ui/menu";
 import { SuperglideTrainer } from "../ui/trainer";
 import { CameraFeel } from "./camerafeel";
 import { stepPads, newPadState } from "../core/pads";
+import { Abilities, abilityDef } from "../abilities/abilities";
+import { AbilityRuntime, type AbilityEvent } from "../abilities/runtime";
+import { AbilityFx } from "./abilityfx";
 
 /** an input with nothing held, for the frames the menu is up */
 const NO_INPUT: MoveInput = { held: () => false, pressedNow: () => false };
@@ -45,6 +48,9 @@ export class Game {
   private trainer = new SuperglideTrainer();
   private feel = new CameraFeel();
   private padState = newPadState();
+  private abilities = new Abilities();
+  private runtime: AbilityRuntime;
+  private abilityFx: AbilityFx;
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
@@ -58,6 +64,9 @@ export class Game {
       if (this.tech.length > 24) this.tech.shift();
       this.trainer.onTech(name, detail);
     };
+    this.runtime = new AbilityRuntime(this.player, this.abilities);
+    this.abilityFx = new AbilityFx(this.scene);
+    this.runtime.onEvent = (e) => this.onAbility(e);
     this.menu = new Menu(
       ui!,
       this.places(),
@@ -134,6 +143,8 @@ export class Game {
   private respawn(): void {
     const s = this.region!.spawn;
     this.player.teleport(s.x, s.y, s.z, s.yaw);
+    this.runtime.cancel();
+    this.abilities.reset();
   }
 
   /** where the menu sends you */
@@ -153,6 +164,9 @@ export class Game {
     this.player.sprintMode = s.sprintMode;
     this.player.mantleBoost = s.mantleBoost;
     this.feel.motion = s.cameraMotion;
+    if (this.abilities.equipped !== s.ability) this.abilities.reset();
+    this.abilities.equipped = s.ability;
+    this.abilities.free = s.freeAbilities;
     this.renderer.setQuality({ scale: s.renderScale, shadows: s.shadows });
     this.input.pad.settings = s.pad;
   }
@@ -160,6 +174,12 @@ export class Game {
   /** a key's name for the prompts: the pad's button when a controller is in hand */
   keyName(a: Action): string {
     return bindName(currentBinds()[a]?.[0] ?? "?").toUpperCase();
+  }
+
+  private onAbility(e: AbilityEvent): void {
+    this.abilityFx.show(e, this.now);
+    if (e.kind === "refused") this.say(`${abilityDef(e.id)?.name ?? e.id}: ${e.why}`);
+    if (e.kind === "slamLand" && this.input.device === "pad") this.input.pad.rumble(0.8, 0.8, 160);
   }
 
   say(text: string): void {
@@ -203,6 +223,13 @@ export class Game {
     this.player.update(dt, this.now, moveIn);
     if (this.region && stepPads(this.region.pads, this.padState, this.player, this.now)) {
     }
+    if (playing && input.pressedNow("ability")) {
+        const eye = this.player.eyePosition().clone();
+        const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.player.orientation());
+        this.runtime.use(this.now, eye, fwd);
+    }
+    this.runtime.step(this.now);
+    this.abilityFx.update(this.now, this.player, this.runtime);
     this.region?.update?.(this.now, dt, this.player);
     // out of the world: back to the start
     if (this.region && this.player.pos.y < this.region.fallY) {
@@ -233,6 +260,7 @@ export class Game {
       [this.keyName("jump"), "jump, and again in the air"],
       [this.keyName("crouch"), "crouch; at speed, slide"],
       [this.keyName("interact"), "grab a rope"],
+      [this.keyName("ability"), `${abilityDef(this.abilities.equipped)?.name ?? ""}`],
       [this.keyName("restart"), "back to the start"],
       ["ESC", "menu and settings"],
     ];
@@ -248,6 +276,7 @@ export class Game {
       trainer: this.trainer.hud(this.now),
       cue: this.trainer.cue,
       trap: trap ? { speed: trap.speed, age: this.now - trap.at } : null,
+      ability: { name: abilityDef(this.abilities.equipped)?.name ?? "", key: this.keyName("ability"), left: this.abilities.left(this.now), fraction: this.abilities.fraction(this.now) },
       camera: this.camera,
     };
   }

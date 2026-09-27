@@ -326,6 +326,23 @@ export class Player {
   }
 
   /**
+   * Moved there in an instant, the way you were going (DASH): your velocity and your sprint kept, a rope, a climb, a
+   * mantle or a wall run left behind. Going by teleport() zeroed the velocity the dash is meant to keep, and a dash at
+   * a sprint landed standing.
+   */
+  blink(x: number, y: number, z: number): void {
+    this.pos.set(x, y, z);
+    this.stepSmooth = 0;
+    this.zip = null;
+    this.mantle = null;
+    this.climbing = false;
+    this.climbNormal = null;
+    this.wallRun = null;
+    this.onGround = false;
+    this.climbBaseline = y;
+  }
+
+  /**
    * Thrown (a jump pad, an ability): this velocity at once, off the ground, out of any slide, climb or mantle. Not a
    * jump: no fatigue, no lurch window.
    */

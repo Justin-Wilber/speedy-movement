@@ -41,6 +41,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M23 | 2026-09-26 | Spatial grid for collision and rays |
 | M24 | 2026-09-26 | Lab stations |
 | M25 | 2026-09-27 | Jump pads |
+| M26 | 2026-09-27 | Ability framework and DASH |
 
 ## Next
 

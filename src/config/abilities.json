@@ -1,0 +1,9 @@
+{
+  "_note": "The movement abilities (src/abilities/abilities.ts holds the slot and its cooldown, src/abilities/runtime.ts what each one does to the body). One is equipped at a time, picked in Settings, on the ability key (F, or a controller's LB). Metres, seconds, metres a second. Reach numbers were measured off reference footage against objects of known size and are credible to about 15%; the rest are ours, tuned in the lab.",
+  "dash": {
+    "_note": "A blink the way you look, up and down as well as along, as far as `distance` or the first wall less a body and a half, to the farthest spot along it where a body fits. Your velocity is kept (a dash at a sprint lands running).",
+    "cooldown": 12,
+    "distance": 26,
+    "seconds": 0.14
+  }
+}

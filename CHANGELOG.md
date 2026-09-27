@@ -10,6 +10,7 @@ All notable changes. Versions follow semantic versioning.
 - Spatial grid for collision and rays
 - Lab stations
 - Jump pads
+- Ability framework and DASH
 
 ## 0.2.0 (2026-09-21)
 

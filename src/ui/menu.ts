@@ -4,6 +4,7 @@
 // The menu owns no game state. It is handed the settings to show and calls back with every change, and it is handed
 // what to offer (the places, whether a course is running); the game decides what each choice does.
 import { type Settings, DEFAULTS } from "./settings";
+import { ABILITIES } from "../abilities/abilities";
 
 /** somewhere the menu can send you */
 export interface Place {
@@ -167,6 +168,8 @@ export class Menu {
           ["toggle", "Press to sprint"],
         ]);
         toggle("Mantle boost (hold jump to superglide)", () => s.mantleBoost, (v) => (s.mantleBoost = v));
+        pick("Ability", () => s.ability, (v) => (s.ability = v), ABILITIES.map((a) => [a.id, `${a.name}: ${a.blurb}`] as [typeof a.id, string]));
+        toggle("No ability cooldowns (practice)", () => s.freeAbilities, (v) => (s.freeAbilities = v));
         break;
       case "video":
         num("Render scale", () => s.renderScale, (v) => (s.renderScale = v), 0.5, 1, 0.05);

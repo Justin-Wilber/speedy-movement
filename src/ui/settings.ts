@@ -4,6 +4,7 @@
 import type { SprintMode } from "../core/player";
 import type { CameraMotion } from "../game/camerafeel";
 import camera from "../config/camera.json";
+import type { AbilityId } from "../abilities/abilities";
 import { PAD_DEFAULTS, type PadSettings } from "../input/gamepad";
 
 export interface Settings {
@@ -16,6 +17,9 @@ export interface Settings {
   sprintMode: SprintMode;
   mantleBoost: boolean;
   cameraMotion: CameraMotion;
+  ability: AbilityId;
+  /** the lab and the courses with no cooldowns, for practising an ability */
+  freeAbilities: boolean;
   /** the drawing buffer against the window's pixels */
   renderScale: number;
   shadows: boolean;
@@ -31,6 +35,8 @@ export const DEFAULTS: Settings = {
   sprintMode: "always",
   mantleBoost: false,
   cameraMotion: "normal",
+  ability: "dash",
+  freeAbilities: false,
   renderScale: 1,
   shadows: true,
   showFps: false,

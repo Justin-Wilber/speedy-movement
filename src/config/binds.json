@@ -28,6 +28,10 @@
   "interact": [
     "KeyE"
   ],
+  "ability": [
+    "KeyF",
+    "KeyQ"
+  ],
   "restart": [
     "KeyR"
   ],
