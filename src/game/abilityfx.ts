@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import cfg from "../config/abilities.json";
 import { PAL } from "../world/geo";
+import { solidHit } from "../core/raycast";
 import type { AbilityEvent, AbilityRuntime } from "../abilities/runtime";
 import type { Player } from "../core/player";
 
@@ -14,15 +15,25 @@ interface Fading {
   grow?: number;
 }
 
+const DOWN = new THREE.Vector3(0, -1, 0);
+
 export class AbilityFx {
   private fading: Fading[] = [];
   private line: THREE.Mesh;
   private lineTo: THREE.Vector3 | null = null;
+  private ring: THREE.Mesh;
 
   constructor(private scene: THREE.Scene) {
     this.line = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1, 6), new THREE.MeshBasicMaterial({ color: PAL.cyan, toneMapped: false }));
     this.line.visible = false;
     scene.add(this.line);
+    // the ring a SLAM lands with, on the floor under you while you are up: you see where it will come down
+    const r = cfg.slam.radius;
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.16, r, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fe0ff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    this.ring.add(new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fe0ff, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide })));
+    this.ring.visible = false;
+    this.ring.renderOrder = 5;
+    scene.add(this.ring);
   }
 
   show(e: AbilityEvent, now: number): void {
@@ -84,5 +95,12 @@ export class AbilityFx {
       this.line.visible = false;
       this.lineTo = null;
     }
+    if (rt.slamming && !p.onGround) {
+      const eye = p.pos.clone().setY(p.pos.y + 0.5);
+      const below = solidHit(eye, DOWN, 200);
+      const floor = Number.isFinite(below) ? eye.y - below : 0;
+      this.ring.position.set(p.pos.x, floor + 0.04, p.pos.z);
+      this.ring.visible = true;
+    } else this.ring.visible = false;
   }
 }
