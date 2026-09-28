@@ -24,8 +24,10 @@ export type AbilityEvent =
 const D = cfg.dash;
 const G = cfg.grapple;
 const L = cfg.leap;
+const S = cfg.slam;
 
 export class AbilityRuntime {
+  private slam: { phase: "up" | "hang" | "down"; at: number } | null = null;
   /** where a grapple pulls you, and when it gives out */
   pull: { to: THREE.Vector3; until: number } | null = null;
   private leaping = false;
@@ -39,11 +41,12 @@ export class AbilityRuntime {
 
   /** something in flight (the slam's ring stays up, the grapple's line is drawn) */
   get slamming(): boolean {
-    return false;
+    return this.slam !== null;
   }
 
   /** everything in flight ends: a teleport, a respawn, a level change */
   cancel(): void {
+    this.slam = null;
     this.pull = null;
     this.leaping = false;
     this.player.gliding = false;
@@ -87,6 +90,13 @@ export class AbilityRuntime {
         p.blink(at.x, feet, at.z);
         p.vel.y = Math.max(0, p.vel.y);
         this.onEvent?.({ kind: "dash", from, to: p.pos.clone() });
+        break;
+      }
+      case "slam": {
+        // up to its apex, a little of your momentum kept
+        p.impulse(p.vel.x * 0.15, Math.sqrt(2 * MOVE.gravity * S.apex), p.vel.z * 0.15);
+        this.slam = { phase: "up", at: now };
+        this.onEvent?.({ kind: "slamUp", at: p.pos.clone() });
         break;
       }
       case "leap": {
@@ -142,5 +152,23 @@ export class AbilityRuntime {
       this.onEvent?.({ kind: "glide" });
     } else if (this.leaping && p.onGround && p.vel.y <= 0) this.leaping = false;
     if (p.gliding && now > this.glideUntil) p.gliding = false;
+    // SLAM: up, a hang at the top, then down hard
+    const sl = this.slam;
+    if (sl) {
+      if (sl.phase === "up" && p.vel.y <= 0) this.slam = { phase: "hang", at: now };
+      else if (sl.phase === "hang") {
+        p.vel.y = Math.max(p.vel.y, 0);
+        if (now - sl.at >= S.hang) {
+          this.slam = { phase: "down", at: now };
+          p.vel.set(p.vel.x * 0.3, -S.downSpeed, p.vel.z * 0.3);
+          this.onEvent?.({ kind: "slamDown", at: p.pos.clone() });
+        }
+      } else if (sl.phase === "down" && p.onGround) {
+        this.onEvent?.({ kind: "slamLand", at: p.pos.clone(), speed: S.downSpeed });
+        this.slam = null;
+      } else if (sl.phase !== "down" && now - sl.at > 3) this.slam = null;
+      // a rope or a climb takes it over
+      if (p.onZip) this.slam = null;
+    }
   }
 }

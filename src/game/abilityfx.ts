@@ -2,6 +2,7 @@
 // under you on the way up and its shockwave on landing. Drawn only: the runtime (src/abilities/runtime.ts) has
 // already moved the body, and this shows it.
 import * as THREE from "three";
+import cfg from "../config/abilities.json";
 import { PAL } from "../world/geo";
 import type { AbilityEvent, AbilityRuntime } from "../abilities/runtime";
 import type { Player } from "../core/player";
@@ -50,7 +51,7 @@ export class AbilityFx {
         const m = new THREE.Mesh(new THREE.RingGeometry(0.6, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: PAL.magenta, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
         m.position.copy(e.at).setY(e.at.y + 0.05);
         this.scene.add(m);
-        this.fading.push({ obj: m, born: now, life: 0.5, grow: 5 });
+        this.fading.push({ obj: m, born: now, life: 0.5, grow: cfg.slam.radius });
         break;
       }
       default:

@@ -13,6 +13,7 @@ All notable changes. Versions follow semantic versioning.
 - Ability framework and DASH
 - GRAPPLE
 - LEAP and the glide
+- SLAM
 
 ## 0.2.0 (2026-09-21)
 

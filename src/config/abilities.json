@@ -6,6 +6,14 @@
     "distance": 26,
     "seconds": 0.14
   },
+  "slam": {
+    "_note": "Up to `apex` metres (a little of your momentum kept), a `hang` at the top, then straight down at `downSpeed`. While you are up a ring on the floor under you shows the `radius` it lands with; the landing is a shockwave you can see and hear. It moves only you.",
+    "cooldown": 12,
+    "apex": 30,
+    "hang": 0.35,
+    "downSpeed": 38,
+    "radius": 5
+  },
   "leap": {
     "_note": "Straight up `height` metres with some of your momentum, then a glide down for at most `glideSeconds`: look level to travel (glideSpeed across, glideFall down), look down to dive (diveSpeed across, diveFall down), any pitch between blends the two. The glide ends on any landing.",
     "cooldown": 16,

@@ -86,6 +86,22 @@ describe("GRAPPLE", () => {
   });
 });
 
+describe("SLAM", () => {
+  it("rises to its apex, hangs, and comes down hard", () => {
+    const { sim, use, rt, events } = rig("slam");
+    use();
+    let top = 0;
+    for (let i = 0; i < 1200 && !events.some((e) => e.kind === "slamLand"); i++) {
+      sim.step();
+      rt.step(sim.t);
+      top = Math.max(top, sim.p.pos.y);
+    }
+    expect(top).toBeGreaterThan(cfg.slam.apex * 0.95);
+    expect(top).toBeLessThan(cfg.slam.apex * 1.05);
+    expect(events.map((e) => e.kind)).toEqual(["slamUp", "slamDown", "slamLand"]);
+  });
+});
+
 describe("LEAP", () => {
   it("goes up its height and glides down slower than a fall", () => {
     const { sim, use, rt } = rig("leap");
