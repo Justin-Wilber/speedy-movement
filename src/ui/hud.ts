@@ -33,6 +33,8 @@ export interface HudState {
   cue: boolean;
   /** the lab's speed trap, for a few seconds after it reads */
   trap: { speed: number; age: number } | null;
+  /** the wall run's lean, -1 to 1: streaks down that side */
+  wall: number;
   ability: { name: string; key: string; left: number; fraction: number } | null;
   /** the camera, for anything placed in the world (a training marker) */
   camera: THREE.Camera;
@@ -97,6 +99,7 @@ export class Hud {
     this.drawNotice(s);
     this.drawTrap(s);
     this.drawHints(s);
+    this.drawWall(s);
     this.drawAbility(s);
     this.drawTrainer(s);
     if (s.fps !== null) this.text(`${Math.round(s.fps)} FPS`, this.w - 16 * this.u, 28 * this.u, 600, 18 * this.u, C.dim, "right");
@@ -206,6 +209,19 @@ export class Hud {
       y += 24 * u;
     }
     this.text("hide these: /", x + 4 * u, y, 500, 14 * u, C.dim);
+  }
+
+  /** streaks down the side of the wall you are running, as strong as the lean */
+  private drawWall(s: HudState): void {
+    const k = Math.abs(s.wall);
+    if (k < 0.05) return;
+    const c = this.ctx;
+    const x = s.wall > 0 ? this.w : 0;
+    const g = c.createLinearGradient(x, 0, this.w / 2, 0);
+    g.addColorStop(0, `rgba(59,139,255,${0.32 * k})`);
+    g.addColorStop(0.35, "rgba(59,139,255,0)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, this.w, this.h);
   }
 
   /** the ability: its name and key, and a ring that fills back as the cooldown runs */

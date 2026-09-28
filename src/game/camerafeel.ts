@@ -22,6 +22,8 @@ export class CameraFeel {
   private stride = 0;
   private slideLean = 0;
   private airLean = 0;
+  /** the lean off a wall, -1 to 1: the HUD's streaks follow it */
+  wallLean = 0;
   private readonly q = new THREE.Quaternion();
 
   private get scale(): number {
@@ -60,6 +62,11 @@ export class CameraFeel {
     const airWant = wish ? Math.max(-1, Math.min(1, wish.x * rightX + wish.z * rightZ)) : 0;
     this.airLean += (airWant - this.airLean) * Math.min(1, dt / (Math.abs(airWant) > Math.abs(this.airLean) ? cfg.airIn : cfg.airOut));
     roll += this.airLean * cfg.airRoll;
+
+    // on a wall the view leans away from it
+    const wallWant = p.wallSide;
+    this.wallLean += (wallWant - this.wallLean) * Math.min(1, dt / (Math.abs(wallWant) > Math.abs(this.wallLean) ? cfg.wallIn : cfg.wallOut));
+    roll -= this.wallLean * cfg.wallRoll;
 
     // a landing: a dip by how hard, and a roll by how fast sideways
     const sinceLand = now - p.landAt;

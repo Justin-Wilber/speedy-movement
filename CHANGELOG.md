@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow semantic versioning.
 
-## Unreleased
+## 0.3.0 (2026-09-28)
 
 - Movement profile v2: lighter gravity, more air control, taller climb
 - Speed pass: sprint 14 m/s, slide cap 16 m/s
@@ -14,6 +14,7 @@ All notable changes. Versions follow semantic versioning.
 - GRAPPLE
 - LEAP and the glide
 - SLAM
+- Wall-run camera lean and HUD streaks
 
 ## 0.2.0 (2026-09-21)
 

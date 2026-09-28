@@ -276,6 +276,7 @@ export class Game {
       trainer: this.trainer.hud(this.now),
       cue: this.trainer.cue,
       trap: trap ? { speed: trap.speed, age: this.now - trap.at } : null,
+      wall: this.feel.wallLean,
       ability: { name: abilityDef(this.abilities.equipped)?.name ?? "", key: this.keyName("ability"), left: this.abilities.left(this.now), fraction: this.abilities.fraction(this.now) },
       camera: this.camera,
     };

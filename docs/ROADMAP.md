@@ -31,7 +31,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M18 | 2026-09-21 | Camera feel: bob, leans, landing, lurch kick |
 | M19 | 2026-09-21 | Frame-rate independence held by tests |
 
-## In progress
+## v0.3.0 (2026-09-28)
 
 | # | Date | Milestone |
 | --- | --- | --- |
@@ -45,6 +45,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M27 | 2026-09-27 | GRAPPLE |
 | M28 | 2026-09-27 | LEAP and the glide |
 | M29 | 2026-09-27 | SLAM |
+| M30 | 2026-09-28 | Wall-run camera lean and HUD streaks |
 
 ## Next
 

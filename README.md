@@ -185,7 +185,8 @@ A few decisions carry most of the feel, and each is written up in [docs/adr](doc
 
 ### Rendering and feel
 
-A gradient sky dome with its sun or moon, filmic tone mapping, soft shadows. The camera leans into a slide, into the way you steer in the air; it bobs with the stride and dips and rolls on a landing. None of it moves the aim.
+A gradient sky dome with its sun or moon, filmic tone mapping, soft shadows. The camera leans into a slide, into the way you steer in the air
+and away from a wall you run; it bobs with the stride and dips and rolls on a landing. None of it moves the aim.
 
 ## Testing
 
