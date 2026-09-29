@@ -2,7 +2,7 @@
 
 **A first-person movement sandbox that runs in the browser.** Sprint, slide, mantle, climb walls, wall run, ride zip
 lines, superglide, and chain it all together across a training course, a movement lab, a time trial
-and whatever comes next.
+and a 300-metre neon city.
 There is nothing to fight and nothing to collect: the movement is the game.
 
 It is built from scratch in TypeScript on three.js, with no game engine. The movement model is a physics controller
@@ -153,6 +153,17 @@ A walled yard of stations, each a move to practise: a speed strip with distance 
 at the angle a slide gains speed on, superglide ledges, a tower with a rope up its face and a zip line down the yard, a roof pad, climb blocks of 2, 4 and 8 m, a long wall to wall run along, gap decks a storey up and a tall wall marked with the
 wallbounce's window.
 
+### The City
+
+A dense, vertical city about 300 m square: a 144 m central tower, decks and bridges round it, nine districts of roofs,
+stairs, fire escapes and alleys, 13 ropes and lifts and 49 jump pads. Free roam, drop into any district from the menu,
+and the district's name comes up as you cross into it.
+
+The city's layout was made with a licensed commercial art kit that this repository does not redistribute. What ships
+is the layout's collision: 145,029 boxes, exactly what you stand on, climb and run along. The game draws the city as
+those boxes, a night graybox with a metre grid on every face and the top edge of every ledge lit in its district's
+colour, so every ledge a mantle or a wall run could take reads from across the street.
+
 ## How it works
 
 ### The stack
@@ -182,6 +193,13 @@ A few decisions carry most of the feel, and each is written up in [docs/adr](doc
   queries the dozen boxes near it rather than the city's 145,000.
 - **Tech that names itself.** The controller reports every named move and every near miss through one callback, with
   the reason. The HUD's feed, the superglide trainer and the audio all listen to it.
+
+### The city
+
+The city's boxes ship as a 3.5 MB binary (`public/city/solids.bin`: a magic number, a count, then six float32s a
+box), which is already the array the game wants: no parse. It is drawn as one instanced unit cube
+with a shader that draws the metre grid in world space and lights each box's top edges in its district's colour,
+measured in metres from the instance's own scale so a kerb and a tower get the same line.
 
 ### Rendering and feel
 

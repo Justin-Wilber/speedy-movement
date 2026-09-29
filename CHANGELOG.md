@@ -2,6 +2,10 @@
 
 All notable changes. Versions follow semantic versioning.
 
+## Unreleased
+
+- The City: baked layout, binary loader, instanced graybox
+
 ## 0.3.0 (2026-09-28)
 
 - Movement profile v2: lighter gravity, more air control, taller climb

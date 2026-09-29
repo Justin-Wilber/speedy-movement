@@ -21,6 +21,7 @@ import { stepPads, newPadState } from "../core/pads";
 import { Abilities, abilityDef } from "../abilities/abilities";
 import { AbilityRuntime, type AbilityEvent } from "../abilities/runtime";
 import { AbilityFx } from "./abilityfx";
+import { loadCity, buildCityRegion, type CityRegion } from "../world/city/cityview";
 
 /** an input with nothing held, for the frames the menu is up */
 const NO_INPUT: MoveInput = { held: () => false, pressedNow: () => false };
@@ -51,6 +52,8 @@ export class Game {
   private abilities = new Abilities();
   private runtime: AbilityRuntime;
   private abilityFx: AbilityFx;
+  private city: CityRegion | null = null;
+  private cityLoading: Promise<CityRegion> | null = null;
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
@@ -96,6 +99,7 @@ export class Game {
   private places(): Place[] {
     const out: Place[] = [];
     out.push({ id: "lab", name: "MOVEMENT LAB", blurb: "A yard of stations: climb blocks, a wall run, gaps, a slide ramp, ropes and a speed trap.", card: true, accent: "#2ee6ff" });
+    out.push({ id: "city", name: "THE CITY", blurb: "Free roam a 300 m city of roofs, ropes and jump pads. Nine districts to drop into.", card: true, accent: "#ff4fd8" });
     return out;
   }
 
@@ -150,7 +154,28 @@ export class Game {
   /** where the menu sends you */
   go(id: string): void {
     void id;
+    if (id === "city") {
+      void this.enterCity();
+      return;
+    }
     this.enterLab();
+    void this.input.lock();
+  }
+
+  /** the city: its data fetched once (with a loading line), its region built once and kept */
+  private async enterCity(): Promise<void> {
+    if (!this.city) {
+      this.cityLoading ??= loadCity().then((d) => buildCityRegion(d));
+      try {
+        this.city = await this.cityLoading;
+      } catch (e) {
+        this.cityLoading = null;
+        this.menu.say(`The city did not load (${(e as Error).message}). Try again.`);
+        return;
+      }
+    }
+    this.leave();
+    this.enter(this.city);
     void this.input.lock();
   }
 

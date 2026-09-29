@@ -47,6 +47,12 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M29 | 2026-09-27 | SLAM |
 | M30 | 2026-09-28 | Wall-run camera lean and HUD streaks |
 
+## In progress
+
+| # | Date | Milestone |
+| --- | --- | --- |
+| M31 | 2026-09-29 | The City: baked layout, binary loader, instanced graybox |
+
 ## Next
 
 - A replay viewer for the ghost: scrub your best run and watch it from a free camera.
