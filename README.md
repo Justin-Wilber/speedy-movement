@@ -101,6 +101,7 @@ npm run preview     # serve that build at http://localhost:4173/
 | E | grab a zip line or rope |
 | F / Q | use your ability |
 | R | back to the start (of the course you are in) |
+| M | the city's districts, to drop into |
 | / | show or hide the key list |
 | Esc | menu and settings |
 

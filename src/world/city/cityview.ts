@@ -10,13 +10,21 @@ import { loadCity, type CityData, type CityMeta } from "./citydata";
 import { WORLD_SOLIDS, solidFrom, type Solid } from "../../core/solids";
 import { FLOORS } from "../../core/floors";
 import { ZIPLINES } from "../../core/traversal";
+import { MOVE } from "../../core/movement";
 import { addGrid, emissive, PAL } from "../geo";
+import { neonText } from "../geo";
 import type { Region } from "../region";
+import type { Spawn } from "../region";
+import { solidsIn } from "../../core/solidgrid";
 
 export { loadCity };
 
 export interface CityRegion extends Region {
   districts: CityMeta["districts"];
+  /** the named place or district at (x, z), or null out between them */
+  placeAt(x: number, z: number): string | null;
+  /** a spot to drop into a district: one of its spawns, on whatever is highest there */
+  spawnIn(id: string): Spawn;
 }
 
 /** each district's colour, for its lit edges and its signs */
@@ -114,6 +122,14 @@ export function buildCityRegion(d: CityData): CityRegion {
     group.add(m);
   }
 
+  // the districts' names, in neon over their streets
+  for (const s of meta.signs) {
+    const sign = neonText(s.text, s.h * 0.7, s.colour);
+    sign.position.set(s.at[0], s.at[1], s.at[2]);
+    sign.rotation.y = (s.yaw * Math.PI) / 180;
+    group.add(sign);
+  }
+
   // a moon to shade the faces, and the edges and the signs do the rest
   const moon = new THREE.DirectionalLight(0x8ea2ff, 0.55);
   moon.name = "sun";
@@ -145,6 +161,35 @@ export function buildCityRegion(d: CityData): CityRegion {
       for (let i = 0; i < solids.length; i++) WORLD_SOLIDS.push(solids[i]);
       for (const f of meta.floors) FLOORS.push(f);
       for (const r of ropes) ZIPLINES.push(r);
+    },
+    placeAt(x, z) {
+      let best: string | null = null;
+      let bd = Infinity;
+      for (const p of meta.places) {
+        const dd = Math.hypot(p.x - x, p.z - z);
+        if (dd < p.radius && dd < bd) {
+          bd = dd;
+          best = p.name;
+        }
+      }
+      if (best) return best;
+      for (const q of meta.districts) {
+        const dd = Math.hypot(q.x - x, q.z - z);
+        if (dd < q.radius && dd < bd) {
+          bd = dd;
+          best = q.name;
+        }
+      }
+      return best;
+    },
+    spawnIn(id) {
+      const q = meta.districts.find((x) => x.id === id) ?? centre;
+      const [x, z] = q.spawns[Math.floor(Math.random() * q.spawns.length)];
+      // on whatever is highest there, with room to stand
+      let y = 0;
+      const r = MOVE.radius;
+      for (const s of solidsIn(x - r, x + r, z - r, z + r)) if (s.top > y && x + r > s.minX && x - r < s.maxX && z + r > s.minZ && z - r < s.maxZ) y = s.top;
+      return { x, y, z, yaw: (Math.atan2(x - q.x, z - q.z) * 180) / Math.PI };
     },
     dispose() {
       group.removeFromParent();

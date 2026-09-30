@@ -17,6 +17,7 @@
     "restart": "Y",
     "ability": "LB",
     "sprint": "L3",
+    "places": "BACK",
     "keyHints": "RIGHT",
     "menu": "START"
   }

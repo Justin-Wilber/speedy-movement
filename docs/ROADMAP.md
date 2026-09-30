@@ -52,6 +52,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | # | Date | Milestone |
 | --- | --- | --- |
 | M31 | 2026-09-29 | The City: baked layout, binary loader, instanced graybox |
+| M32 | 2026-09-30 | City districts, place names, drop-in |
 
 ## Next
 

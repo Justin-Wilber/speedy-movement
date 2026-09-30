@@ -23,6 +23,9 @@ export interface MenuHooks {
   go(id: string): void;
   /** a setting changed: the whole settings object, already updated */
   changed(s: Settings): void;
+  /** the city's districts to drop into, when you are in the city */
+  districts(): Array<{ id: string; name: string }>;
+  district(id: string): void;
 }
 
 /** a DOM element, its attributes and its children, in one call */
@@ -97,6 +100,12 @@ export class Menu {
     this.where = "pause";
     const list = el("div", { class: "col" }, button("RESUME", () => this.hooks.play(), "btn primary"));
     void inCourse;
+    const d = this.hooks.districts();
+    if (d.length) {
+      const grid = el("div", { class: "grid2" });
+      for (const x of d) grid.append(button(x.name, () => this.hooks.district(x.id), "btn small"));
+      list.append(el("h3", { text: "DROP INTO" }), grid);
+    }
     list.append(el("h3", { text: "GO TO" }));
     for (const p of this.places) list.append(button(p.name, () => this.hooks.go(p.id)));
     list.append(button("SETTINGS", () => this.showSettings()));

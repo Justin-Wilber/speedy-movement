@@ -36,6 +36,8 @@ export interface HudState {
   /** the wall run's lean, -1 to 1: streaks down that side */
   wall: number;
   ability: { name: string; key: string; left: number; fraction: number } | null;
+  /** the place you just walked into, for a few seconds */
+  place: { name: string; age: number } | null;
   /** the camera, for anything placed in the world (a training marker) */
   camera: THREE.Camera;
 }
@@ -102,6 +104,7 @@ export class Hud {
     this.drawWall(s);
     this.drawAbility(s);
     this.drawTrainer(s);
+    this.drawPlace(s);
     if (s.fps !== null) this.text(`${Math.round(s.fps)} FPS`, this.w - 16 * this.u, 28 * this.u, 600, 18 * this.u, C.dim, "right");
   }
 
@@ -284,6 +287,14 @@ export class Hud {
       c.fillRect(x0 + i * 12 * u, y + 46 * u, 8 * u, 8 * u);
     });
     c.globalAlpha = 1;
+  }
+
+  private drawPlace(s: HudState): void {
+    const p = s.place;
+    if (!p || p.age > 3.5) return;
+    this.ctx.globalAlpha = Math.min(1, p.age / 0.3, (3.5 - p.age) / 0.8);
+    this.text(p.name, this.w / 2, 120 * this.u, 700, 44 * this.u, C.accent, "center");
+    this.ctx.globalAlpha = 1;
   }
 
 }

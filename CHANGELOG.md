@@ -5,6 +5,7 @@ All notable changes. Versions follow semantic versioning.
 ## Unreleased
 
 - The City: baked layout, binary loader, instanced graybox
+- City districts, place names, drop-in
 
 ## 0.3.0 (2026-09-28)
 

@@ -54,6 +54,8 @@ export class Game {
   private abilityFx: AbilityFx;
   private city: CityRegion | null = null;
   private cityLoading: Promise<CityRegion> | null = null;
+  private placeName = "";
+  private placeAt = -Infinity;
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
@@ -77,6 +79,8 @@ export class Game {
         play: () => void this.input.lock(),
         go: (id) => this.go(id),
         changed: (s) => this.applySettings(s),
+        districts: () => (this.region?.id === "city" && this.city ? this.city.districts.map((d) => ({ id: d.id, name: d.name })) : []),
+        district: (id) => this.dropInto(id),
       },
       this.settings,
     );
@@ -179,6 +183,16 @@ export class Game {
     void this.input.lock();
   }
 
+  /** drop into a district from above: the city's spawns are on its roofs and streets */
+  private dropInto(id: string): void {
+    const c = this.city;
+    if (!c || this.region !== c) return;
+    const at = c.spawnIn(id);
+    this.player.teleport(at.x, at.y, at.z, at.yaw);
+    this.runtime.cancel();
+    void this.input.lock();
+  }
+
   inCourse(): boolean {
     return false;
   }
@@ -261,6 +275,14 @@ export class Game {
       this.respawn();
     }
     if (playing && input.pressedNow("restart")) this.respawn();
+    if (playing && input.pressedNow("places") && this.region === this.city) input.unlock();
+    if (this.city && this.region === this.city) {
+      const here = this.city.placeAt(this.player.pos.x, this.player.pos.z);
+      if (here && here !== this.placeName) {
+        this.placeName = here;
+        this.placeAt = this.now;
+      }
+    }
     if (playing && input.pressedNow("keyHints")) this.keyHints = !this.keyHints;
 
     // ----- the camera -----
@@ -287,6 +309,7 @@ export class Game {
       [this.keyName("interact"), "grab a rope"],
       [this.keyName("ability"), `${abilityDef(this.abilities.equipped)?.name ?? ""}`],
       [this.keyName("restart"), "back to the start"],
+      [this.keyName("places"), "places (in the city)"],
       ["ESC", "menu and settings"],
     ];
     return {
@@ -303,6 +326,7 @@ export class Game {
       trap: trap ? { speed: trap.speed, age: this.now - trap.at } : null,
       wall: this.feel.wallLean,
       ability: { name: abilityDef(this.abilities.equipped)?.name ?? "", key: this.keyName("ability"), left: this.abilities.left(this.now), fraction: this.abilities.fraction(this.now) },
+      place: this.placeName && this.region === this.city ? { name: this.placeName, age: this.now - this.placeAt } : null,
       camera: this.camera,
     };
   }

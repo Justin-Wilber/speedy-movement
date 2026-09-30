@@ -35,6 +35,9 @@
   "restart": [
     "KeyR"
   ],
+  "places": [
+    "KeyM"
+  ],
   "keyHints": [
     "Slash"
   ]
