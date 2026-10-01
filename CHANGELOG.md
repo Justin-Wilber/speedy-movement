@@ -6,6 +6,7 @@ All notable changes. Versions follow semantic versioning.
 
 - The City: baked layout, binary loader, instanced graybox
 - City districts, place names, drop-in
+- Bloom and the night look
 
 ## 0.3.0 (2026-09-28)
 

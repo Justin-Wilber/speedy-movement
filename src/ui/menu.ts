@@ -183,6 +183,7 @@ export class Menu {
       case "video":
         num("Render scale", () => s.renderScale, (v) => (s.renderScale = v), 0.5, 1, 0.05);
         toggle("Shadows", () => s.shadows, (v) => (s.shadows = v));
+        toggle("Bloom", () => s.bloom, (v) => (s.bloom = v));
         toggle("Show FPS", () => s.showFps, (v) => (s.showFps = v));
         break;
       case "pad":

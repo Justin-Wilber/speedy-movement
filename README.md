@@ -204,7 +204,8 @@ measured in metres from the instance's own scale so a kerb and a tower get the s
 
 ### Rendering and feel
 
-A gradient sky dome with its sun or moon, filmic tone mapping, soft shadows. The camera leans into a slide, into the way you steer in the air
+A gradient sky dome with its sun or moon, filmic tone mapping, soft shadows
+and a bloom pass tuned to catch only what is lit past white. The camera leans into a slide, into the way you steer in the air
 and away from a wall you run; it bobs with the stride and dips and rolls on a landing. None of it moves the aim.
 
 ## Testing

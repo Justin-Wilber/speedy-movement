@@ -23,6 +23,7 @@ export interface Settings {
   /** the drawing buffer against the window's pixels */
   renderScale: number;
   shadows: boolean;
+  bloom: boolean;
   showFps: boolean;
   pad: PadSettings;
 }
@@ -39,6 +40,7 @@ export const DEFAULTS: Settings = {
   freeAbilities: false,
   renderScale: 1,
   shadows: true,
+  bloom: true,
   showFps: false,
   pad: { ...PAD_DEFAULTS },
 };

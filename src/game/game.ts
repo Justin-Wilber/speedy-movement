@@ -129,6 +129,7 @@ export class Game {
     this.fill.groundColor.setHex(look.fillGround);
     this.fill.intensity = look.fill;
     this.renderer.exposure = look.exposure;
+    this.renderer.setBloom(r.bloom);
     placeSun(r.group, look.sunDir);
     const sun = r.group.getObjectByName("sun") as THREE.DirectionalLight | undefined;
     if (sun) {
@@ -206,7 +207,7 @@ export class Game {
     if (this.abilities.equipped !== s.ability) this.abilities.reset();
     this.abilities.equipped = s.ability;
     this.abilities.free = s.freeAbilities;
-    this.renderer.setQuality({ scale: s.renderScale, shadows: s.shadows });
+    this.renderer.setQuality({ scale: s.renderScale, shadows: s.shadows, bloom: s.bloom });
     this.input.pad.settings = s.pad;
   }
 
