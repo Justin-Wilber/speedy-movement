@@ -277,8 +277,13 @@ export class Hud {
       c.fillRect(x - 1.5 * u, y - (6 + lift) * u, 3 * u, (24 + lift) * u);
       this.text(label, x, y - (9 + lift) * u, 700, 13 * u, col, "center");
     };
-    mark(t.jump, "JUMP", C.gold, 0);
+    mark(t.jump, "JUMP", C.gold, 14);
     mark(t.crouch, "CROUCH", "#8fd8ff", 0);
+    // the needle: the time left in the mantle, to jump on
+    if (t.left !== null) {
+      c.fillStyle = C.text;
+      c.fillRect(xAt(t.left) - 1 * u, y - 3 * u, 2 * u, 18 * u);
+    }
     const verdict = t.result === "SUPERGLIDE" ? `SUPERGLIDE${t.frames !== null ? `  ·  ${t.frames} FRAME${t.frames === 1 ? "" : "S"}` : ""}` : t.result === "MISS" ? `MISS  ·  ${t.reason}` : "";
     if (verdict) this.text(verdict, cx, y + 36 * u, 700, 18 * u, t.result === "SUPERGLIDE" ? C.good : C.bad, "center");
     // the last ten tries
