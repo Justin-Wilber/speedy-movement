@@ -55,6 +55,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M32 | 2026-09-30 | City districts, place names, drop-in |
 | M33 | 2026-09-30 | Bloom and the night look |
 | M34 | 2026-10-02 | City jump pads |
+| M35 | 2026-10-02 | Procedural audio |
 
 ## Next
 

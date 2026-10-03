@@ -8,6 +8,7 @@ All notable changes. Versions follow semantic versioning.
 - City districts, place names, drop-in
 - Bloom and the night look
 - City jump pads
+- Procedural audio
 
 ## 0.3.0 (2026-09-28)
 

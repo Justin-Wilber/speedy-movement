@@ -1,0 +1,20 @@
+{
+  "_note": "The procedural sound's levels (src/audio/audio.ts), 0 to 1 against the master volume, and the footstep's centre frequency in Hz. Ours, set by ear in the lab.",
+  "volume": 0.7,
+  "step": {
+    "freq": 380,
+    "level": 0.32
+  },
+  "land": {
+    "level": 0.7
+  },
+  "slide": {
+    "level": 0.35
+  },
+  "wind": {
+    "level": 0.28
+  },
+  "zip": {
+    "level": 0.08
+  }
+}

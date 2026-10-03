@@ -24,6 +24,7 @@ export interface Settings {
   renderScale: number;
   shadows: boolean;
   bloom: boolean;
+  volume: number;
   showFps: boolean;
   pad: PadSettings;
 }
@@ -41,6 +42,7 @@ export const DEFAULTS: Settings = {
   renderScale: 1,
   shadows: true,
   bloom: true,
+  volume: 0.7,
   showFps: false,
   pad: { ...PAD_DEFAULTS },
 };

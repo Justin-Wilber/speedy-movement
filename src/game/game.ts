@@ -22,6 +22,7 @@ import { Abilities, abilityDef } from "../abilities/abilities";
 import { AbilityRuntime, type AbilityEvent } from "../abilities/runtime";
 import { AbilityFx } from "./abilityfx";
 import { loadCity, buildCityRegion, type CityRegion } from "../world/city/cityview";
+import { Audio } from "../audio/audio";
 
 /** an input with nothing held, for the frames the menu is up */
 const NO_INPUT: MoveInput = { held: () => false, pressedNow: () => false };
@@ -56,6 +57,7 @@ export class Game {
   private cityLoading: Promise<CityRegion> | null = null;
   private placeName = "";
   private placeAt = -Infinity;
+  private audio = new Audio();
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
@@ -68,6 +70,7 @@ export class Game {
       this.tech.push({ name, detail, good, at: this.now });
       if (this.tech.length > 24) this.tech.shift();
       this.trainer.onTech(name, detail);
+      this.audio.tech(name, good);
     };
     this.runtime = new AbilityRuntime(this.player, this.abilities);
     this.abilityFx = new AbilityFx(this.scene);
@@ -208,6 +211,7 @@ export class Game {
     this.abilities.equipped = s.ability;
     this.abilities.free = s.freeAbilities;
     this.renderer.setQuality({ scale: s.renderScale, shadows: s.shadows, bloom: s.bloom });
+    this.audio.volume = s.volume;
     this.input.pad.settings = s.pad;
   }
 
@@ -218,6 +222,7 @@ export class Game {
 
   private onAbility(e: AbilityEvent): void {
     this.abilityFx.show(e, this.now);
+    this.audio.ability(e);
     if (e.kind === "refused") this.say(`${abilityDef(e.id)?.name ?? e.id}: ${e.why}`);
     if (e.kind === "slamLand" && this.input.device === "pad") this.input.pad.rumble(0.8, 0.8, 160);
   }
@@ -262,6 +267,7 @@ export class Game {
     // ----- the body -----
     this.player.update(dt, this.now, moveIn);
     if (this.region && stepPads(this.region.pads, this.padState, this.player, this.now)) {
+      this.audio.pad();
     }
     if (playing && input.pressedNow("ability")) {
         const eye = this.player.eyePosition().clone();
@@ -292,6 +298,7 @@ export class Game {
 
     // ----- the rest of the frame -----
     this.trainer.update(this.now, this.player, moveIn);
+    this.audio.update(this.now, dt, this.player, this.camera);
     this.hud.draw(this.hudState());
     this.renderer.render();
     input.endFrame();
