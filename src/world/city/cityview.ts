@@ -122,6 +122,20 @@ export function buildCityRegion(d: CityData): CityRegion {
     group.add(m);
   }
 
+  // the pads: a ring on the floor and a faint column of light over it
+  const padMat = emissive(PAL.green, 2.6);
+  const beamMat = new THREE.MeshBasicMaterial({ color: PAL.green, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide });
+  for (const p of meta.pads) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.07, 8, 40), padMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(p.x, (p.y ?? 0) + 0.06, p.z);
+    group.add(ring);
+    const tall = p.over !== undefined ? p.over - (p.y ?? 0) + 2 : 6;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, tall, 20, 1, true), beamMat);
+    beam.position.set(p.x, (p.y ?? 0) + tall / 2, p.z);
+    group.add(beam);
+  }
+
   // the districts' names, in neon over their streets
   for (const s of meta.signs) {
     const sign = neonText(s.text, s.h * 0.7, s.colour);
@@ -154,7 +168,7 @@ export function buildCityRegion(d: CityData): CityRegion {
     spawn: { x: centre.spawns[0][0], y: 0, z: centre.spawns[0][1], yaw: 0 },
     look: "night",
     bloom: 0.5,
-    pads: [],
+    pads: meta.pads,
     fallY: -30,
     districts: meta.districts,
     mount() {
