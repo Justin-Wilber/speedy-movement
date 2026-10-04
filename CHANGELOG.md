@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow semantic versioning.
 
-## Unreleased
+## 0.4.0 (2026-10-04)
 
 - The City: baked layout, binary loader, instanced graybox
 - City districts, place names, drop-in
@@ -10,6 +10,7 @@ All notable changes. Versions follow semantic versioning.
 - City jump pads
 - Procedural audio
 - City chunking and frustum culling
+- City streaming and loading bar
 
 ## 0.3.0 (2026-09-28)
 

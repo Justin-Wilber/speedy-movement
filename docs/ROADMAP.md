@@ -47,7 +47,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M29 | 2026-09-27 | SLAM |
 | M30 | 2026-09-28 | Wall-run camera lean and HUD streaks |
 
-## In progress
+## v0.4.0 (2026-10-04)
 
 | # | Date | Milestone |
 | --- | --- | --- |
@@ -57,6 +57,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M34 | 2026-10-02 | City jump pads |
 | M35 | 2026-10-02 | Procedural audio |
 | M36 | 2026-10-03 | City chunking and frustum culling |
+| M37 | 2026-10-04 | City streaming and loading bar |
 
 ## Next
 

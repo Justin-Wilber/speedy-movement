@@ -254,3 +254,28 @@ h3 {
   color: var(--dim);
   font-size: 13px;
 }
+
+.loading {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  width: min(420px, 80%);
+  text-align: center;
+  font-family: Rajdhani, Impact, sans-serif;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+}
+
+.loading .bar {
+  height: 4px;
+  margin-top: 8px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.loading .bar > div {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}

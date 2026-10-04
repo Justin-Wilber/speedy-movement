@@ -173,18 +173,38 @@ export class Game {
   /** the city: its data fetched once (with a loading line), its region built once and kept */
   private async enterCity(): Promise<void> {
     if (!this.city) {
-      this.cityLoading ??= loadCity().then((d) => buildCityRegion(d));
+      const bar = this.loadingBar();
+      this.cityLoading ??= loadCity((share) => bar.set(share)).then((d) => buildCityRegion(d));
       try {
         this.city = await this.cityLoading;
       } catch (e) {
         this.cityLoading = null;
         this.menu.say(`The city did not load (${(e as Error).message}). Try again.`);
+        bar.done();
         return;
       }
+      bar.done();
     }
     this.leave();
     this.enter(this.city);
     void this.input.lock();
+  }
+
+  /** a line and a bar under the menu while the city downloads */
+  private loadingBar(): { set(share: number): void; done(): void } {
+    const wrap = document.createElement("div");
+    wrap.className = "loading";
+    wrap.textContent = "LOADING THE CITY";
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    const fill = document.createElement("div");
+    bar.append(fill);
+    wrap.append(bar);
+    document.getElementById("ui")?.append(wrap);
+    return {
+      set: (share) => (fill.style.width = `${Math.round(share * 100)}%`),
+      done: () => wrap.remove(),
+    };
   }
 
   /** drop into a district from above: the city's spawns are on its roofs and streets */
