@@ -54,7 +54,18 @@ function buildBoxes(d: CityData, group: THREE.Group): number {
   const districts = d.meta.districts;
   const mat = addGrid(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.1 }), { strength: 0.14, line: 0x9fb4ff });
   const geo = unitCube();
-  const lists = [Array.from({ length: n }, (_, i) => i)];
+  // 48 m chunks: about a hundred of them, each one draw that the frustum can drop
+  const CHUNK = 48;
+  const buckets = new Map<string, number[]>();
+  for (let i = 0; i < n; i++) {
+    const cx = Math.floor((b[i * 6] + b[i * 6 + 1]) / 2 / CHUNK);
+    const cz = Math.floor((b[i * 6 + 2] + b[i * 6 + 3]) / 2 / CHUNK);
+    const k = `${cx},${cz}`;
+    let list = buckets.get(k);
+    if (!list) buckets.set(k, (list = []));
+    list.push(i);
+  }
+  const lists = [...buckets.values()];
   const m4 = new THREE.Matrix4();
   const colour = new THREE.Color();
   const tint = new THREE.Color();
@@ -89,8 +100,7 @@ function buildBoxes(d: CityData, group: THREE.Group): number {
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    // one mesh over the whole city is always partly in view: no point asking
-    mesh.frustumCulled = false;
+    mesh.computeBoundingSphere();
     mesh.receiveShadow = true;
     group.add(mesh);
     drawn += list.length;

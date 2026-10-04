@@ -9,6 +9,7 @@ All notable changes. Versions follow semantic versioning.
 - Bloom and the night look
 - City jump pads
 - Procedural audio
+- City chunking and frustum culling
 
 ## 0.3.0 (2026-09-28)
 

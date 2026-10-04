@@ -199,6 +199,7 @@ A few decisions carry most of the feel, and each is written up in [docs/adr](doc
 
 The city's boxes ship as a 3.5 MB binary (`public/city/solids.bin`: a magic number, a count, then six float32s a
 box), which is already the array the game wants: no parse. It is drawn as one instanced unit cube
+in 48 m chunks the frustum can drop,
 with a shader that draws the metre grid in world space and lights each box's top edges in its district's colour,
 measured in metres from the instance's own scale so a kerb and a tower get the same line.
 

@@ -56,6 +56,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M33 | 2026-09-30 | Bloom and the night look |
 | M34 | 2026-10-02 | City jump pads |
 | M35 | 2026-10-02 | Procedural audio |
+| M36 | 2026-10-03 | City chunking and frustum culling |
 
 ## Next
 
