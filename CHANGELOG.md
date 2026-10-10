@@ -2,6 +2,10 @@
 
 All notable changes. Versions follow semantic versioning.
 
+## Unreleased
+
+- Architecture, movement and testing docs; ADRs
+
 ## 0.4.0 (2026-10-04)
 
 - The City: baked layout, binary loader, instanced graybox

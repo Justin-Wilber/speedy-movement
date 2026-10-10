@@ -59,6 +59,12 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M36 | 2026-10-03 | City chunking and frustum culling |
 | M37 | 2026-10-04 | City streaming and loading bar |
 
+## In progress
+
+| # | Date | Milestone |
+| --- | --- | --- |
+| M38 | 2026-10-09 | Architecture, movement and testing docs; ADRs |
+
 ## Next
 
 - A replay viewer for the ghost: scrub your best run and watch it from a free camera.

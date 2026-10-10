@@ -10,6 +10,10 @@ with every number in one config table, measured against published frame-by-frame
 then tuned into its own faster profile, and it is covered by a headless test suite that drives the real controller at
 30, 60 and 144 frames a second.
 
+> Built with AI pair programming (Claude Code) under my direction: I set the goals, the rules and the bar, reviewed
+> every change, and measured the results; the AI wrote most of the code to those specs. How that worked in practice,
+> and the guardrails that kept it honest, is in [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
+
 ---
 
 ## Contents
@@ -21,6 +25,7 @@ then tuned into its own faster profile, and it is covered by a headless test sui
 - [How it works](#how-it-works)
 - [Testing](#testing)
 - [Project layout](#project-layout)
+- [Documentation](#documentation)
 - [Licence](#licence)
 
 ## Play it
@@ -180,6 +185,7 @@ a state machine over ground, air, slide, mantle, climb, zip line and wall run, w
 boxes resolved one axis at a time.
 
 A few decisions carry most of the feel, and each is written up in [docs/adr](docs/adr) with the measurement that
+forced it:
 
 - **One table of numbers.** Every value is in `src/config/movement.json` in Source units (1 hu = 1 inch), converted to
   metres once in `src/core/movement.ts`. No movement number is typed anywhere else.
@@ -222,6 +228,7 @@ The suite drives the real controller headlessly through a scripted input and a f
 the crouch, the jump's apex at four frame rates, the slide's boost, cooldown and closed-form friction against a 100 kHz
 integration, the mantle and its refusals, a frame-perfect superglide and its named misses, the climb's reach and its zones, the wall run, zip line rides, and the collision grid against brute force on thousands of random boxes and rays.
 GitHub Actions type-checks, tests and builds every push.
+More in [docs/TESTING.md](docs/TESTING.md).
 
 ## Project layout
 
@@ -242,6 +249,22 @@ tools/         command-line tools
 docs/          architecture, the movement model, testing, decisions, the roadmap and the devlog
 ```
 
+## Documentation
+
+- [docs/MOVEMENT.md](docs/MOVEMENT.md): the movement model, move by move, with its numbers
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit, and the frame in order
+- [docs/TESTING.md](docs/TESTING.md): what the tests prove and how to add one
+- [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md): how this was built with AI, and what kept it honest
+- [docs/ROADMAP.md](docs/ROADMAP.md): every milestone, dated
+- [docs/adr](docs/adr): the decisions, each with its reason
+- [docs/devlog](docs/devlog): the working diary
+- [CHANGELOG.md](CHANGELOG.md)
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE). Fonts (Rajdhani, Inter) are loaded from Google Fonts under the SIL Open Font Licence.
+
+---
+
+**There is more.** This repository is the movement on its own. A private, enhanced version goes much further than
+movement. Ask Justin W about it.
