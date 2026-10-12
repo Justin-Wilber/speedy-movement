@@ -173,6 +173,11 @@ export class GamepadInput {
     return /054c|playstation|dualshock|dualsense|wireless controller/i.test(this.id) ? "playstation" : "xbox";
   }
 
+  /** a button by name went down this frame (the menu's own navigation) */
+  buttonPressed(name: Button): boolean {
+    return this.pressed.has(B[name]);
+  }
+
   /** a short rumble, where the pad has one (a landing from height, a SLAM) */
   rumble(strong: number, weak: number, ms: number): void {
     const p = Array.from(navigator.getGamepads?.() ?? []).find((g): g is Gamepad => !!g && g.connected);

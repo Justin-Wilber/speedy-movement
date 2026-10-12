@@ -271,6 +271,7 @@ export class Game {
     const input = this.input;
     input.pad.poll();
     if (input.pad.touched) input.device = "pad";
+    if (this.menu.visible && input.pad.connected) this.menu.pad(input.pad.buttonPressed("UP"), input.pad.buttonPressed("DOWN"), input.pad.buttonPressed("A"), input.pad.buttonPressed("B"));
     if (input.pad.menuPressed()) {
       if (input.playing) input.unlock();
       else void input.lock();

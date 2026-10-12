@@ -74,6 +74,8 @@ export class Menu {
     this.hint.textContent = "";
     this.root.classList.remove("hidden");
     this.visible = true;
+    this.focusIndex = 0;
+    this.focusFirst();
   }
 
   say(text: string): void {
@@ -216,4 +218,31 @@ export class Menu {
     this.where = "settings";
   }
 
+  // ---------- a controller in the menu ----------
+  private focusIndex = 0;
+  private focusables(): HTMLElement[] {
+    return Array.from(this.body.querySelectorAll<HTMLElement>("button, select, input"));
+  }
+  private focusFirst(): void {
+    if (!this.padDriven) return;
+    this.focusables()[this.focusIndex]?.focus();
+  }
+  /** a controller moved the menu this visit: show its focus */
+  private padDriven = false;
+
+  /** one frame of the pad in the menu: up and down move, A presses, B goes back */
+  pad(up: boolean, down: boolean, press: boolean, back: boolean): void {
+    if (!this.visible) return;
+    const list = this.focusables();
+    if (!list.length) return;
+    if (up || down || press || back) this.padDriven = true;
+    if (up) this.focusIndex = (this.focusIndex - 1 + list.length) % list.length;
+    if (down) this.focusIndex = (this.focusIndex + 1) % list.length;
+    if (up || down) list[this.focusIndex].focus();
+    if (press) (document.activeElement as HTMLElement | null)?.click();
+    if (back) {
+      if (this.where === "settings") this.showStart();
+      else if (this.where === "pause") this.hooks.play();
+    }
+  }
 }
