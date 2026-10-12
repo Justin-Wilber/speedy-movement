@@ -119,8 +119,10 @@ export class Player {
   onGround = true;
   /** the double jump has not been spent since the last ground, wall or rope */
   private airJumpLeft = true;
-  private wallRun: { nx: number; nz: number; since: number } | null = null;
-  private wallRunEndedAt = -Infinity;
+  /** a wall run: its wall, where its plane is, when it began, and which way along it and how fast it went last */
+  private wallRun: { nx: number; nz: number; plane: number; since: number; start: number; dir?: number; speed?: number } | null = null;
+  /** the face last left, and when: it takes you again after wallRun.sameWall, any other at once */
+  private lastWall: { nx: number; nz: number; plane: number; at: number } | null = null;
   /** running a wall right now (the HUD's streaks, the camera's lean) */
   get onWall(): boolean {
     return this.wallRun !== null;
@@ -307,6 +309,7 @@ export class Player {
     this.climbing = false;
     this.climbNormal = null;
     this.wallRun = null;
+    this.lastWall = null;
     this.sliding = false;
     this.crouched = false;
     this.sprinting = false;
@@ -363,7 +366,7 @@ export class Player {
     this.climbing = false;
     this.climbNormal = null;
     // (off the wall, but not kept off it: a pad's throw straight into a wall run is a chain)
-    this.wallRun = null;
+    this.leaveWall(this.lastNow);
     this.endSlide();
     this.vel.set(vx, vy, vz);
     this.onGround = false;
@@ -375,8 +378,7 @@ export class Player {
    * over it, and stopped 31 m short of where it was aimed.
    */
   pulledOff(now: number): void {
-    void now;
-    this.wallRun = null;
+    this.leaveWall(now);
   }
 
   /** change the area the player is kept inside (the lab, a course, the city) */
@@ -653,7 +655,7 @@ export class Player {
     }
 
     // ----- the wall run -----
-    this.stepWallRun(now, dt, wx, wz);
+    this.stepWallRun(now, dt, wx, wz, wl, wantCrouch);
 
     // ----- climb -----
     if (!this.climbing) this.tryAttach(now, wx, wz, wl);
@@ -779,58 +781,161 @@ export class Player {
   }
 
   /**
-   * A run along a wall. You have to be in the air, moving along the wall rather than into it, and fast enough that it
-   * is a run and not a lean. While it holds, gravity is reduced and the wall keeps you at arm's length; it ends on a
-   * jump (which throws you off and along), on the clock, on hitting the ground, or on the wall running out.
-   *
-   * The cooldown is what stops a wall being a ladder: you cannot come back to the same wall immediately, so height is
-   * won by moving along the building rather than by bouncing in place.
+   * A run along a wall. You have to be in the air and moving along the wall rather than into it. It lasts as long as
+   * you hold it: holding forward along the wall carries you up to its speed and anything faster is kept, never sinking
+   * (a run entered rising arcs up and levels off; one entered falling is caught level), so a building is as long a run
+   * as it is a wall. It ends on a jump (the kick), on steering away or crouching, on the ground, when you slow below its
+   * minimum, or when the wall does; an inside corner turns the run onto the next wall with its speed.
    */
-  private stepWallRun(now: number, dt: number, wx: number, wz: number): void {
+  private stepWallRun(now: number, dt: number, wx: number, wz: number, wl: number, crouch: boolean): void {
     const W = EXTRA.wallRun;
-    if (this.wallRun) {
-      const spent = now - this.wallRun.since;
-      const still = this.wallNear(MOVE.climbAttachReach);
-      const along = Math.abs(this.vel.x * -this.wallRun.nz + this.vel.z * this.wallRun.nx);
-      const sameWall = !!still && still.nx === this.wallRun.nx && still.nz === this.wallRun.nz;
-      // steering away from the wall is how you say you are done with it: a run that ends because you turned off it is
-      // your decision, and one that ends on a clock is a rule the player cannot see
-      const awayWish = wx * this.wallRun.nx + wz * this.wallRun.nz;
-      if (this.onGround || this.climbing || spent > W.seconds || !sameWall || along < W.minSpeed * 0.5 || awayWish > 0.5) {
-        this.wallRun = null;
-        this.wallRunEndedAt = now;
-        return;
-      }
-      // a share of gravity, and the wall holds you against it
-      this.vel.y += MOVE.gravity * (1 - W.fall) * dt;
-      this.vel.x -= this.wallRun.nx * W.hold;
-      this.vel.z -= this.wallRun.nz * W.hold;
+    if (!this.wallRun) {
+      // (not gliding, and not just off a rope's end or a pull: a rope that stops under its roof ran you along the wall
+      // away from it)
+      if (this.onGround || this.climbing || this.mantle || this.gliding) return;
+      const n = this.wallNear(MOVE.climbAttachReach, true);
+      if (!n) return;
+      const plane = this.planeOf(n.nx, n.nz);
+      const last = this.lastWall;
+      if (last && last.nx === n.nx && last.nz === n.nz && Math.abs(last.plane - plane) < 0.2 && now - last.at < W.sameWall) return;
+      // moving ALONG it, not into it: the part of the velocity in the wall's plane is what a run is made of
+      const along = this.vel.x * -n.nz + this.vel.z * n.nx;
+      if (Math.abs(along) < W.minSpeed) return;
+      // within keepAngle of the wall's line, all of the speed comes with you, turned along it; more head-on, only the
+      // part along it
+      const h = this.hSpeed();
+      const angle = (Math.acos(Math.min(1, Math.abs(along) / Math.max(1e-6, h))) * 180) / Math.PI;
+      const speed = Math.min(W.maxSpeed, angle <= W.keepAngle ? h : Math.abs(along));
+      const dir = Math.sign(along);
+      this.vel.x = -n.nz * dir * speed;
+      this.vel.z = n.nx * dir * speed;
+      this.wallRun = { nx: n.nx, nz: n.nz, plane, since: now, start: now };
+      this.airJumpLeft = true;
+      this.tech("WALL RUN", `${Math.round(speed / HU)} hu/s along it`, true);
+    }
+    const run = this.wallRun;
+    // which way along the wall you are going, and how fast. A frame's step into the corner ahead has its speed along
+    // taken off by the collision before this reads it: then the way and the speed are the run's own from the frame before
+    const along = this.vel.x * -run.nz + this.vel.z * run.nx;
+    const stopped = Math.abs(along) < 1e-3 && (run.speed ?? 0) > 0;
+    const dir = stopped ? (run.dir ?? 1) : Math.sign(along) || 1;
+    const tx = -run.nz * dir;
+    const tz = run.nx * dir;
+    let speed = stopped ? (run.speed ?? 0) : Math.abs(along);
+    // An inside corner ahead: the run turns onto the wall across its way, going on away from the one it leaves, with
+    // all of its speed. Looked for a frame's step ahead as well as a hand's width: a hand's width alone found it at
+    // 144 fps and missed it at 30, where a step went into the corner and stopped the run (7 turns of 40 at 30 fps,
+    // 37 at 144, before)
+    if (this.wallAt(tx, tz, MOVE.climbAttachReach + speed * dt)) {
+      this.wallRun = { nx: -tx, nz: -tz, plane: this.planeOf(-tx, -tz), since: now, start: run.start, speed };
+      this.vel.x = run.nx * speed;
+      this.vel.z = run.nz * speed;
+      this.tech("WALL TURN", `${Math.round(speed / HU)} hu/s round the corner`, true);
+      this.holdOnWall(dt);
       return;
     }
-    if (this.onGround || this.climbing || this.mantle || now - this.wallRunEndedAt < W.cooldown) return;
-    const n = this.wallNear(MOVE.climbAttachReach);
-    if (!n) return;
-    // moving ALONG it, not into it: the part of the velocity in the wall's plane is what a run is made of
-    const along = Math.abs(this.vel.x * -n.nz + this.vel.z * n.nx);
-    if (along < W.minSpeed) return;
-    this.wallRun = { nx: n.nx, nz: n.nz, since: now };
-    this.airJumpLeft = true;
-    this.tech("WALL RUN", `${Math.round(along / HU)} hu/s along it`, true);
+    // steering away from the wall is how you say you are done with it, and a crouch drops you off
+    const awayWish = wl > 0 ? wx * run.nx + wz * run.nz : 0;
+    const stillOn = this.wallAt(-run.nx, -run.nz, MOVE.climbAttachReach);
+    if (this.onGround || this.climbing || crouch || awayWish > 0.5 || speed < W.minSpeed * 0.5 || !stillOn) {
+      this.leaveWall(now);
+      return;
+    }
+    // holding forward along it: carried up to its speed, and anything faster kept (to maxSpeed); not pushing, a coast
+    const wishAlong = wl > 0 ? wx * tx + wz * tz : 0;
+    if (wishAlong > 0.1) {
+      if (speed < W.speed) speed = Math.min(W.speed, speed + W.accel * wishAlong * dt);
+    } else speed = Math.max(0, speed - W.drag * dt);
+    speed = Math.min(speed, W.maxSpeed);
+    run.dir = dir;
+    run.speed = speed;
+    // along the wall at that speed, and held against it (the collision takes the push back off)
+    this.vel.x = tx * speed - run.nx * W.hold;
+    this.vel.z = tz * speed - run.nz * W.hold;
+    this.holdOnWall(dt);
   }
 
-  /** off the wall: up and away from it, and the double jump comes back with it */
+  /**
+   * Never sinking: rising, gravity takes you up to where you stop as it would anywhere; then the height is held. Half a
+   * frame of gravity up is exactly level after the integration's own (trapezoidal) step, at any frame rate.
+   */
+  private holdOnWall(dt: number): void {
+    const level = (MOVE.gravity * dt) / 2;
+    if (this.vel.y < level) this.vel.y = level;
+  }
+
+  /** off a wall without a kick: it is the last face left */
+  private leaveWall(now: number): void {
+    const n = this.wallRun;
+    this.wallRun = null;
+    if (n) this.lastWall = { nx: n.nx, nz: n.nz, plane: n.plane, at: now };
+  }
+
+  /** where a wall face with this normal is, along the normal: a face's runs share it, so the same wall is told apart from another */
+  private planeOf(nx: number, nz: number): number {
+    return this.pos.x * nx + this.pos.z * nz;
+  }
+
+  /**
+   * A runnable wall within `reach` on one side (dx, dz: a unit axis; the world's walls are boxes, so every face is on
+   * one). A slick face there is none, so a run along a wall ends where the wall turns slick and does not turn onto one.
+   */
+  private wallAt(dx: number, dz: number, reach: number): boolean {
+    const r = MOVE.radius;
+    const feet = this.pos.y;
+    const inside = this.overlapping(this.pos.x, this.pos.z, r);
+    let wall = false;
+    for (const s of this.overlapping(this.pos.x + dx * reach, this.pos.z + dz * reach, r)) {
+      if (!this.blocks(s, feet, this.height) || inside.includes(s)) continue;
+      if (s.slick) return false;
+      wall = true;
+    }
+    return wall;
+  }
+
+  /**
+   * Off the wall with a jump: where you are looking, but at least wallRun.minOut of it away from the wall (a kick goes
+   * where you mean it to), your speed kept with wallRun.boost on top, up to wallRun.maxSpeed, and up. The double jump
+   * comes back with it. The first version threw every kick straight out from the wall on top of whatever you had along
+   * it, which made chaining walls a fight with the camera.
+   */
   private kickOffWall(now: number): void {
     const W = EXTRA.wallRun;
     const n = this.wallRun;
-    this.wallRun = null;
-    this.wallRunEndedAt = now;
+    this.leaveWall(now);
+    // (coyote time ends: a jump after the kick stacked on it, 5.64 m up for 1.42)
+    this.lastGroundAt = -Infinity;
     if (!n) return;
-    this.vel.x += n.nx * W.out;
-    this.vel.z += n.nz * W.out;
+    const { fx, fz } = this.look();
+    // the look's share away from the wall, and its part along the wall; looking straight into it, the way you were going
+    let away = fx * n.nx + fz * n.nz;
+    let ax = fx - n.nx * away;
+    let az = fz - n.nz * away;
+    let al = Math.hypot(ax, az);
+    if (al < 1e-3) {
+      const along = this.vel.x * -n.nz + this.vel.z * n.nx;
+      ax = -n.nz * (Math.sign(along) || 1);
+      az = n.nx * (Math.sign(along) || 1);
+      al = 1;
+    }
+    away = Math.max(away, W.minOut);
+    const across = Math.sqrt(Math.max(0, 1 - away * away));
+    const dx = (ax / al) * across + n.nx * away;
+    const dz = (az / al) * across + n.nz * away;
+    const speed = Math.min(W.maxSpeed, Math.max(this.hSpeed(), W.out) + W.boost);
+    this.vel.x = dx * speed;
+    this.vel.z = dz * speed;
+    // and never slower than `out` away from the wall, however slow the run was: a slow run's kick looking along a
+    // chimney crossed it too slowly to rise
+    const off = this.vel.x * n.nx + this.vel.z * n.nz;
+    if (off < W.out) {
+      this.vel.x += n.nx * (W.out - off);
+      this.vel.z += n.nz * (W.out - off);
+    }
     this.vel.y = Math.max(this.vel.y, Math.sqrt(2 * MOVE.gravity * W.up));
     this.airJumpLeft = true;
     this.lastJumpAt = now;
-    this.tech("WALL KICK", `${Math.round(W.out / HU)} hu/s off it`, true);
+    this.tech("WALL KICK", `${Math.round(speed / HU)} hu/s`, true);
   }
 
   private doJump(now: number, coyote: boolean): void {

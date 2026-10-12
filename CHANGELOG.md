@@ -5,6 +5,7 @@ All notable changes. Versions follow semantic versioning.
 ## Unreleased
 
 - Architecture, movement and testing docs; ADRs
+- Wall run v2: held, momentum wall to wall, inside corners, aimed kick
 
 ## 0.4.0 (2026-10-04)
 
