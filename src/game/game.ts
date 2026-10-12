@@ -23,6 +23,7 @@ import { AbilityRuntime, type AbilityEvent } from "../abilities/runtime";
 import { AbilityFx } from "./abilityfx";
 import { loadCity, buildCityRegion, type CityRegion } from "../world/city/cityview";
 import { Audio } from "../audio/audio";
+import { padLabel } from "../input/gamepad";
 
 /** an input with nothing held, for the frames the menu is up */
 const NO_INPUT: MoveInput = { held: () => false, pressedNow: () => false };
@@ -237,6 +238,7 @@ export class Game {
 
   /** a key's name for the prompts: the pad's button when a controller is in hand */
   keyName(a: Action): string {
+    if (this.input.device === "pad") return padLabel(a, this.input.pad.family) ?? bindName(currentBinds()[a]?.[0] ?? "?");
     return bindName(currentBinds()[a]?.[0] ?? "?").toUpperCase();
   }
 

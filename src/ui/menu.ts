@@ -194,6 +194,11 @@ export class Menu {
         num("Response curve", () => s.pad.exponent, (v) => (s.pad.exponent = v), 1, 3, 0.1);
         toggle("Auto sprint (stick forward)", () => s.pad.autoSprint, (v) => (s.pad.autoSprint = v));
         toggle("Invert look", () => s.pad.invertY, (v) => (s.pad.invertY = v));
+        pick("Button prompts", () => s.pad.prompts, (v) => (s.pad.prompts = v), [
+          ["auto", "From the controller"],
+          ["xbox", "Xbox"],
+          ["playstation", "PlayStation"],
+        ]);
         break;
       case "audio":
         num("Volume (0 to 1)", () => s.volume, (v) => (s.volume = v), 0, 1, 0.05);

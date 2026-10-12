@@ -21,7 +21,11 @@ export interface PadSettings {
   /** pushing the stick most of the way forward sprints (only read when the sprint mode needs a key at all) */
   autoSprint: boolean;
   invertY: boolean;
+  /** the buttons the prompts name: the pad's own (read off its id), or Xbox's or PlayStation's whatever is in hand */
+  prompts: "auto" | PadFamily;
 }
+
+export type PadFamily = "xbox" | "playstation";
 
 export const PAD_DEFAULTS: PadSettings = {
   look: 4,
@@ -30,6 +34,7 @@ export const PAD_DEFAULTS: PadSettings = {
   exponent: PAD.defaults.exponent,
   autoSprint: true,
   invertY: false,
+  prompts: "auto",
 };
 
 /** a stick's share past its deadzone under which it is resting */
@@ -162,10 +167,24 @@ export class GamepadInput {
     return i !== null && this.pressed.has(i);
   }
 
+  /** whose buttons the prompts name: the player's pick, or read off the pad's USB vendor (Sony 054c) or its name */
+  get family(): PadFamily {
+    if (this.settings.prompts !== "auto") return this.settings.prompts;
+    return /054c|playstation|dualshock|dualsense|wireless controller/i.test(this.id) ? "playstation" : "xbox";
+  }
+
   /** a short rumble, where the pad has one (a landing from height, a SLAM) */
   rumble(strong: number, weak: number, ms: number): void {
     const p = Array.from(navigator.getGamepads?.() ?? []).find((g): g is Gamepad => !!g && g.connected);
     const act = (p as (Gamepad & { vibrationActuator?: { playEffect?: (t: string, o: object) => Promise<unknown> } }) | undefined)?.vibrationActuator;
     act?.playEffect?.("dual-rumble", { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => undefined);
   }
+}
+
+/** an action's button as the pad in hand names it, or null where no button does it */
+export function padLabel(action: Action | "menu", family: PadFamily): string | null {
+  const b = BUTTONS[action];
+  if (!b) return action === "forward" || action === "back" || action === "left" || action === "right" ? "L STICK" : null;
+  const ps: Partial<Record<Button, string>> = { A: "CROSS", B: "CIRCLE", X: "SQUARE", Y: "TRIANGLE", LB: "L1", RB: "R1", LT: "L2", RT: "R2", BACK: "SHARE", START: "OPTIONS", L3: "L3", R3: "R3" };
+  return family === "playstation" ? (ps[b] ?? b) : b;
 }
