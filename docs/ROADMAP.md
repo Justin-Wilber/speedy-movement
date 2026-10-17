@@ -65,6 +65,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | --- | --- | --- |
 | M38 | 2026-10-09 | Architecture, movement and testing docs; ADRs |
 | M39 | 2026-10-12 | Wall run v2: held, momentum wall to wall, inside corners, aimed kick |
+| M40 | 2026-10-17 | Start screen |
 
 ## Next
 

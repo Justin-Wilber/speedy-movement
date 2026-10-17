@@ -91,10 +91,16 @@ export class Menu {
   showStart(): void {
     this.where = "start";
     const title = el("div", { class: "title" }, el("h1", { text: "SPEEDY MOVEMENT" }), el("p", { text: "A first-person movement sandbox. Sprint, slide, climb, wall run and glide." }));
-    const list = el("div", { class: "col" }, button("PLAY", () => this.hooks.play(), "btn primary"));
-    for (const p of this.places) list.append(button(p.name, () => this.hooks.go(p.id)));
-    list.append(button("SETTINGS", () => this.showSettings()));
-    this.setBody(title, list, el("p", { class: "small", text: "Click PLAY to take the mouse. Esc gives it back." }));
+    const cards = el("div", { class: "cards" });
+    for (const p of this.places.filter((x) => x.card)) {
+      const c = el("button", { class: "card" }, el("h2", { text: p.name }), el("p", { text: p.blurb }));
+      c.style.setProperty("--accent", p.accent ?? "#2ee6ff");
+      c.addEventListener("click", () => this.hooks.go(p.id));
+      cards.append(c);
+    }
+    const row = el("div", { class: "row" });
+    row.append(button("SETTINGS", () => this.showSettings()));
+    this.setBody(title, cards, row, el("p", { class: "small", text: "Esc opens this menu. Your settings are kept in this browser." }));
   }
 
   /** Esc in play: resume, and the ways out */
@@ -111,6 +117,7 @@ export class Menu {
     list.append(el("h3", { text: "GO TO" }));
     for (const p of this.places) list.append(button(p.name, () => this.hooks.go(p.id)));
     list.append(button("SETTINGS", () => this.showSettings()));
+    list.append(button("MAIN MENU", () => this.showStart()));
     this.setBody(el("div", { class: "title small" }, el("h1", { text: "PAUSED" })), list);
   }
 

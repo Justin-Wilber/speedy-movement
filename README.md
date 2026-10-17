@@ -65,7 +65,8 @@ Vite prints a local address, `http://localhost:5173/`. Open it in your browser.
 
 **4. Play**
 
-Click PLAY (or click the page). The game takes the mouse; press **Esc** to get it back and open the menu.
+Click a card on the start screen (Training is the place to begin). The game takes the mouse; press **Esc** to get it
+back and open the menu.
 the start screen and in the Esc menu, and are kept in your browser.
 
 **5. Check it** (optional: what CI runs on every push)

@@ -6,6 +6,7 @@ All notable changes. Versions follow semantic versioning.
 
 - Architecture, movement and testing docs; ADRs
 - Wall run v2: held, momentum wall to wall, inside corners, aimed kick
+- Start screen
 
 ## 0.4.0 (2026-10-04)
 
