@@ -32,6 +32,13 @@ describe("wall run", () => {
     expect(low).toBeGreaterThan(0.8);
   });
 
+  it("ends after its duration even with forward held", () => {
+    const sim = runBeside();
+    sim.until((s) => s.p.onWall, 2);
+    const t = sim.until((s) => !s.p.onWall, 10);
+    expect(t).toBeLessThanOrEqual(EXTRA.wallRun.duration + 0.05);
+  });
+
   it("kicks off the wall away from it with a jump", () => {
     const sim = runBeside();
     sim.until((s) => s.p.onWall, 2);

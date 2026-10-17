@@ -123,6 +123,8 @@ export class Player {
   private wallRun: { nx: number; nz: number; plane: number; since: number; start: number; dir?: number; speed?: number } | null = null;
   /** the face last left, and when: it takes you again after wallRun.sameWall, any other at once */
   private lastWall: { nx: number; nz: number; plane: number; at: number } | null = null;
+  /** a wall a run ran out on (wallRun.duration): it takes you again only once you have touched the ground */
+  private spentWall: { nx: number; nz: number; plane: number } | null = null;
   /** running a wall right now (the HUD's streaks, the camera's lean) */
   get onWall(): boolean {
     return this.wallRun !== null;
@@ -310,6 +312,7 @@ export class Player {
     this.climbNormal = null;
     this.wallRun = null;
     this.lastWall = null;
+    this.spentWall = null;
     this.sliding = false;
     this.crouched = false;
     this.sprinting = false;
@@ -792,18 +795,25 @@ export class Player {
    * (a run entered rising arcs up and levels off; one entered falling is caught level), so a building is as long a run
    * as it is a wall. It ends on a jump (the kick), on steering away or crouching, on the ground, when you slow below its
    * minimum, or when the wall does; an inside corner turns the run onto the next wall with its speed.
+   *
+   * And it ends after wallRun.duration, its last wallRun.sink no longer held up; round an inside corner it is the same
+   * run, and the wall it ran out on is not taken again before the ground. A kick onto another wall starts a new one.
    */
   private stepWallRun(now: number, dt: number, wx: number, wz: number, wl: number, crouch: boolean): void {
     const W = EXTRA.wallRun;
+    this.spentWall = this.onGround ? null : this.spentWall;
     if (!this.wallRun) {
       // (not gliding, and not just off a rope's end or a pull: a rope that stops under its roof ran you along the wall
       // away from it)
       if (this.onGround || this.climbing || this.mantle || this.gliding) return;
-      const n = this.wallNear(MOVE.climbAttachReach, true);
+      // (its own reach, not the climb's: a body run along a wall rides a little further off it than the climb takes)
+      const n = this.wallNear(W.reach, true);
       if (!n) return;
       const plane = this.planeOf(n.nx, n.nz);
       const last = this.lastWall;
       if (last && last.nx === n.nx && last.nz === n.nz && Math.abs(last.plane - plane) < 0.2 && now - last.at < W.sameWall) return;
+      const spent = this.spentWall;
+      if (spent && spent.nx === n.nx && spent.nz === n.nz && Math.abs(spent.plane - plane) < 0.2) return;
       // moving ALONG it, not into it: the part of the velocity in the wall's plane is what a run is made of
       const along = this.vel.x * -n.nz + this.vel.z * n.nx;
       if (Math.abs(along) < W.minSpeed) return;
@@ -820,6 +830,13 @@ export class Player {
       this.tech("WALL RUN", `${Math.round(speed / HU)} hu/s along it`, true);
     }
     const run = this.wallRun;
+    // run out: off the wall with what speed it has, and that wall is spent until the ground
+    const age = now - run.start;
+    if (age >= W.duration) {
+      this.spentWall = { nx: run.nx, nz: run.nz, plane: run.plane };
+      this.leaveWall(now);
+      return;
+    }
     // which way along the wall you are going, and how fast. A frame's step into the corner ahead has its speed along
     // taken off by the collision before this reads it: then the way and the speed are the run's own from the frame before
     const along = this.vel.x * -run.nz + this.vel.z * run.nx;
@@ -837,12 +854,13 @@ export class Player {
       this.vel.x = run.nx * speed;
       this.vel.z = run.nz * speed;
       this.tech("WALL TURN", `${Math.round(speed / HU)} hu/s round the corner`, true);
-      this.holdOnWall(dt);
+      if (age < W.duration - W.sink) this.holdOnWall(dt);
       return;
     }
     // steering away from the wall is how you say you are done with it, and a crouch drops you off
     const awayWish = wl > 0 ? wx * run.nx + wz * run.nz : 0;
-    const stillOn = this.wallAt(-run.nx, -run.nz, MOVE.climbAttachReach);
+    // (held to the wall within the reach that took it: a run taken a hand's width off the wall is held there)
+    const stillOn = this.wallAt(-run.nx, -run.nz, W.reach);
     if (this.onGround || this.climbing || crouch || awayWish > 0.5 || speed < W.minSpeed * 0.5 || !stillOn) {
       this.leaveWall(now);
       return;
@@ -858,7 +876,8 @@ export class Player {
     // along the wall at that speed, and held against it (the collision takes the push back off)
     this.vel.x = tx * speed - run.nx * W.hold;
     this.vel.z = tz * speed - run.nz * W.hold;
-    this.holdOnWall(dt);
+    // its last `sink` seconds no longer held up: it drops away before it ends, rather than stopping in the air
+    if (age < W.duration - W.sink) this.holdOnWall(dt);
   }
 
   /**
