@@ -38,8 +38,33 @@ export interface HudState {
   ability: { name: string; key: string; left: number; fraction: number } | null;
   /** the place you just walked into, for a few seconds */
   place: { name: string; age: number } | null;
+  course: CourseHud | null;
+  tutorial: TutorialHud | null;
   /** the camera, for anything placed in the world (a training marker) */
   camera: THREE.Camera;
+}
+
+export interface CourseHud {
+  title: string;
+  /** the clock, or null before the start line */
+  time: number | null;
+  /** each room's split as it was reached, against the best */
+  splits: Array<{ name: string; time: number; best: number | null }>;
+  best: number | null;
+  /** the run just finished: its time, rank and whether it beat the best */
+  finished: { time: number; rank: string; best: number | null; newBest: boolean; age: number } | null;
+}
+
+export interface TutorialHud {
+  step: number;
+  of: number;
+  title: string;
+  text: string;
+  /** where to go, if not there yet */
+  marker: THREE.Vector3 | null;
+  /** 0..1 of the skip hold */
+  skip: number;
+  done: boolean;
 }
 
 export class Hud {
@@ -105,6 +130,8 @@ export class Hud {
     this.drawAbility(s);
     this.drawTrainer(s);
     this.drawPlace(s);
+    this.drawCourse(s);
+    this.drawTutorial(s);
     if (s.fps !== null) this.text(`${Math.round(s.fps)} FPS`, this.w - 16 * this.u, 28 * this.u, 600, 18 * this.u, C.dim, "right");
   }
 
@@ -302,4 +329,93 @@ export class Hud {
     this.ctx.globalAlpha = 1;
   }
 
+  /** a timed course: the clock top centre, the splits under it, the finish card */
+  private drawCourse(s: HudState): void {
+    const k = s.course;
+    if (!k) return;
+    const u = this.u;
+    const cx = this.w / 2;
+    this.text(k.title, cx, 44 * u, 700, 22 * u, C.accent, "center");
+    if (k.time !== null) this.text(fmt(k.time), cx, 86 * u, 700, 44 * u, C.text, "center");
+    else this.text(k.best !== null ? `BEST ${fmt(k.best)}  ·  CROSS THE GREEN LINE` : "CROSS THE GREEN LINE TO START", cx, 80 * u, 600, 20 * u, C.dim, "center");
+    let y = 120 * u;
+    for (const sp of k.splits.slice(-4)) {
+      const diff = sp.best !== null ? sp.time - sp.best : null;
+      this.text(`${sp.name}  ${fmt(sp.time)}`, cx - 8 * u, y, 600, 17 * u, C.text, "right");
+      if (diff !== null) this.text(`${diff <= 0 ? "-" : "+"}${Math.abs(diff).toFixed(2)}`, cx + 8 * u, y, 700, 17 * u, diff <= 0 ? C.good : C.bad);
+      y += 22 * u;
+    }
+    const f = k.finished;
+    if (f && f.age < 8) {
+      const w = 420 * u;
+      const y0 = this.h * 0.3;
+      this.plate(cx - w / 2, y0, w, 150 * u, C.gold);
+      this.text("FINISHED", cx, y0 + 38 * u, 700, 26 * u, C.gold, "center");
+      this.text(fmt(f.time), cx, y0 + 88 * u, 700, 50 * u, C.text, "center");
+      this.text(`RANK ${f.rank}${f.newBest ? "  ·  NEW BEST" : f.best !== null ? `  ·  BEST ${fmt(f.best)}` : ""}`, cx, y0 + 124 * u, 700, 20 * u, f.newBest ? C.good : C.dim, "center");
+    }
+  }
+
+  /** a training step: the room, what to do, the skip bar, and a marker toward where to go */
+  private drawTutorial(s: HudState): void {
+    const t = s.tutorial;
+    if (!t) return;
+    const c = this.ctx;
+    const u = this.u;
+    const cx = this.w / 2;
+    const w = Math.min(this.w - 32 * u, 980 * u);
+    const y0 = 40 * u;
+    c.font = this.font(600, 24 * u, "Inter, sans-serif");
+    const lines: string[] = [];
+    let line = "";
+    for (const wd of t.text.split(" ")) {
+      const next = line ? `${line} ${wd}` : wd;
+      if (c.measureText(next).width > w - 60 * u && line) {
+        lines.push(line);
+        line = wd;
+      } else line = next;
+    }
+    if (line) lines.push(line);
+    const h = (70 + lines.length * 30) * u;
+    this.plate(cx - w / 2, y0, w, h);
+    c.fillStyle = t.done ? C.gold : C.good;
+    c.fillRect(cx - w / 2, y0, w * (t.step / t.of), 5 * u);
+    this.text(t.done ? t.title : `TRAINING ${t.step} / ${t.of}  ·  ${t.title}`, cx, y0 + 44 * u, 700, 34 * u, t.done ? C.gold : C.good, "center");
+    lines.forEach((l, i) => this.text(l, cx, y0 + (78 + i * 30) * u, 600, 24 * u, C.text, "center", "Inter, sans-serif"));
+    if (t.skip > 0) {
+      c.fillStyle = "rgba(255,255,255,0.15)";
+      c.fillRect(cx - 100 * u, y0 + h + 8 * u, 200 * u, 6 * u);
+      c.fillStyle = C.gold;
+      c.fillRect(cx - 100 * u, y0 + h + 8 * u, 200 * u * t.skip, 6 * u);
+    }
+    if (t.marker) {
+      const v = t.marker.clone().project(s.camera);
+      const pad = 70 * u;
+      let x = (v.x * 0.5 + 0.5) * this.w;
+      let y = (-v.y * 0.5 + 0.5) * this.h;
+      if (v.z > 1) {
+        x = this.w - x;
+        y = this.h - pad;
+      }
+      x = Math.max(pad, Math.min(this.w - pad, x));
+      y = Math.max(pad + h, Math.min(this.h - pad, y));
+      c.strokeStyle = C.gold;
+      c.lineWidth = 4 * u;
+      c.beginPath();
+      c.moveTo(x, y - 22 * u);
+      c.lineTo(x + 16 * u, y);
+      c.lineTo(x, y + 22 * u);
+      c.lineTo(x - 16 * u, y);
+      c.closePath();
+      c.stroke();
+      this.text("GO HERE", x, y + 44 * u, 700, 18 * u, C.gold, "center");
+    }
+  }
+}
+
+/** seconds as m:ss.cc */
+export function fmt(t: number): string {
+  const m = Math.floor(t / 60);
+  const sec = t - m * 60;
+  return `${m}:${sec.toFixed(2).padStart(5, "0")}`;
 }

@@ -8,6 +8,7 @@ All notable changes. Versions follow semantic versioning.
 - Wall run v2: held, momentum wall to wall, inside corners, aimed kick
 - Start screen
 - Course engine: rooms, doors, hazards, clock and splits
+- Training course
 
 ## 0.4.0 (2026-10-04)
 

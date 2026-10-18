@@ -22,6 +22,7 @@ import { Abilities, abilityDef } from "../abilities/abilities";
 import { AbilityRuntime, type AbilityEvent } from "../abilities/runtime";
 import { AbilityFx } from "./abilityfx";
 import { loadCity, buildCityRegion, type CityRegion } from "../world/city/cityview";
+import type { Courses } from "../world/course/courses";
 import { Audio } from "../audio/audio";
 import { padLabel } from "../input/gamepad";
 
@@ -58,6 +59,7 @@ export class Game {
   private cityLoading: Promise<CityRegion> | null = null;
   private placeName = "";
   private placeAt = -Infinity;
+  private courses: Courses | null = null;
   private audio = new Audio();
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
@@ -85,6 +87,7 @@ export class Game {
         changed: (s) => this.applySettings(s),
         districts: () => (this.region?.id === "city" && this.city ? this.city.districts.map((d) => ({ id: d.id, name: d.name })) : []),
         district: (id) => this.dropInto(id),
+        restart: () => this.restart(),
       },
       this.settings,
     );
@@ -106,6 +109,7 @@ export class Game {
   /** the places the menu offers */
   private places(): Place[] {
     const out: Place[] = [];
+    out.push({ id: "training", name: "TRAINING", blurb: "Every move, a room at a time. Each door opens when you do its move.", card: true, accent: "#7ddc8a" });
     out.push({ id: "lab", name: "MOVEMENT LAB", blurb: "A yard of stations: climb blocks, a wall run, gaps, a slide ramp, ropes and a speed trap.", card: true, accent: "#2ee6ff" });
     out.push({ id: "city", name: "THE CITY", blurb: "Free roam a 300 m city of roofs, ropes and jump pads. Nine districts to drop into.", card: true, accent: "#ff4fd8" });
     return out;
@@ -149,6 +153,9 @@ export class Game {
     if (this.lab && this.region === this.lab) return;
     this.leave();
     this.lab = buildLab();
+    this.courses = this.lab.courses;
+    this.courses.keyName = (a) => this.keyName(a as Action);
+    this.courses.onDashFall = () => this.abilities.reset();
     this.enter(this.lab);
   }
 
@@ -168,6 +175,7 @@ export class Game {
       return;
     }
     this.enterLab();
+    if (id === "training" || id === "therun") this.courses!.start(id, this.player, this.now);
     void this.input.lock();
   }
 
@@ -186,6 +194,7 @@ export class Game {
       }
       bar.done();
     }
+    this.courses?.stop();
     this.leave();
     this.enter(this.city);
     void this.input.lock();
@@ -219,7 +228,16 @@ export class Game {
   }
 
   inCourse(): boolean {
-    return false;
+    return !!this.courses?.active;
+  }
+
+  /** the course you are in, from its start; or the place's spawn */
+  private restart(): void {
+    if (this.courses?.active) this.courses.restart(this.player, this.now);
+    else this.respawn();
+    this.runtime.cancel();
+    this.abilities.reset();
+    void this.input.lock();
   }
 
   applySettings(s: Settings): void {
@@ -293,18 +311,26 @@ export class Game {
       this.audio.pad();
     }
     if (playing && input.pressedNow("ability")) {
+      // training lends you DASH from its DASH room on, and holds the ability back before it
+      const forced = this.region === this.lab ? (this.courses?.forcedAbility() ?? null) : null;
+      this.abilities.equipped = forced === "dash" ? "dash" : this.settings.ability;
+      if (forced === "locked") this.say("YOUR ABILITY COMES ON IN THE DASH ROOM");
+      else {
         const eye = this.player.eyePosition().clone();
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.player.orientation());
         this.runtime.use(this.now, eye, fwd);
+      }
     }
     this.runtime.step(this.now);
     this.abilityFx.update(this.now, this.player, this.runtime);
     this.region?.update?.(this.now, dt, this.player);
+    if (this.region === this.lab) this.courses?.update(this.now, dt, this.player, moveIn);
     // out of the world: back to the start
     if (this.region && this.player.pos.y < this.region.fallY) {
-      this.respawn();
+      if (this.courses?.active) this.courses.restart(this.player, this.now);
+      else this.respawn();
     }
-    if (playing && input.pressedNow("restart")) this.respawn();
+    if (playing && input.pressedNow("restart")) this.restart();
     if (playing && input.pressedNow("places") && this.region === this.city) input.unlock();
     if (this.city && this.region === this.city) {
       const here = this.city.placeAt(this.player.pos.x, this.player.pos.z);
@@ -358,6 +384,8 @@ export class Game {
       wall: this.feel.wallLean,
       ability: { name: abilityDef(this.abilities.equipped)?.name ?? "", key: this.keyName("ability"), left: this.abilities.left(this.now), fraction: this.abilities.fraction(this.now) },
       place: this.placeName && this.region === this.city ? { name: this.placeName, age: this.now - this.placeAt } : null,
+      course: this.region === this.lab ? (this.courses?.hud(this.now) ?? null) : null,
+      tutorial: this.region === this.lab ? (this.courses?.tutorialHud(this.now, this.player) ?? null) : null,
       camera: this.camera,
     };
   }

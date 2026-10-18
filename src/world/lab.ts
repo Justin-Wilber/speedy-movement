@@ -19,6 +19,7 @@ import { LADDERS } from "../core/traversal";
 import type { Pad } from "../core/pads";
 import type { Player } from "../core/player";
 import type { Region } from "./region";
+import { buildCourses, type Courses } from "./course/courses";
 
 /** the speed trap's last reading, for the HUD */
 export interface TrapReading {
@@ -28,6 +29,7 @@ export interface TrapReading {
 
 export interface Lab extends Region {
   trap: TrapReading | null;
+  courses: Courses;
 }
 
 export function buildLab(): Lab {
@@ -69,7 +71,10 @@ export function buildLab(): Lab {
   solid(W, Y.wallH, len + W * 2, Y.minX - W / 2, 0, (Y.minZ + Y.maxZ) / 2, wallMat);
   solid(W, Y.wallH, len + W * 2, Y.maxX + W / 2, 0, (Y.minZ + Y.maxZ) / 2, wallMat);
   solid(Y.maxX - Y.minX, Y.wallH, W, 0, 0, Y.minZ - W / 2, wallMat);
-  solid(Y.maxX - Y.minX, Y.wallH, W, 0, 0, Y.maxZ + W / 2, wallMat);
+  // the back wall, with three gates into the courses behind it (src/world/course/courses.ts cuts them)
+  const back = buildCourses(group);
+  for (const [x0, x1] of back.wallPieces(Y.minX, Y.maxX)) solid(x1 - x0, Y.wallH, W, (x0 + x1) / 2, 0, Y.maxZ + W / 2, wallMat);
+  for (const [x0, x1] of back.gates) solid(x1 - x0, Y.wallH - 3.5, W, (x0 + x1) / 2, 3.5, Y.maxZ + W / 2, wallMat);
   // a lit line along the top of the walls, so the yard's edge reads from anywhere in it
   glow(Y.maxX - Y.minX, 0.12, 0.14, 0, Y.wallH - 0.12, Y.minZ + 0.05, PAL.cyan, 1.6);
   glow(0.14, 0.12, len, Y.minX + 0.05, Y.wallH - 0.12, (Y.minZ + Y.maxZ) / 2, PAL.cyan, 1.6);
@@ -249,6 +254,7 @@ export function buildLab(): Lab {
     pads,
     fallY: -20,
     trap: null,
+    courses: back,
     update(now: number, _dt: number, p: Player) {
       // the speed trap: the time between crossing its two gates in the strip's lane
       const z = p.pos.z;

@@ -154,6 +154,14 @@ cooldown. Settings has a practice switch with no cooldowns.
 
 ## The places
 
+### Training
+
+Nine rooms, each teaching one move, and each door opening only once you have done the move the room asks for: MOVE,
+JUMP, DOUBLE JUMP, MANTLE, WALL RUN, DASH, HIGH GROUND, CLIMB and SUPERGLIDE (with an optional bridge for anyone who
+cannot time it yet). A marker shows where to go, a room you are stuck in tells you what to change, and holding interact
+skips it. Every room's geometry was sized against the controller's measured reach so that the room's move passes it
+and the move before it does not, and the tests prove it.
+
 ### The Movement Lab
 
 A walled yard of stations, each a move to practise: a speed strip with distance marks and a speed trap, a slide ramp

@@ -26,6 +26,8 @@ export interface MenuHooks {
   /** the city's districts to drop into, when you are in the city */
   districts(): Array<{ id: string; name: string }>;
   district(id: string): void;
+  /** restart the course or training you are in */
+  restart(): void;
 }
 
 /** a DOM element, its attributes and its children, in one call */
@@ -107,7 +109,7 @@ export class Menu {
   showPause(inCourse = false): void {
     this.where = "pause";
     const list = el("div", { class: "col" }, button("RESUME", () => this.hooks.play(), "btn primary"));
-    void inCourse;
+    if (inCourse) list.append(button("RESTART", () => this.hooks.restart()));
     const d = this.hooks.districts();
     if (d.length) {
       const grid = el("div", { class: "grid2" });

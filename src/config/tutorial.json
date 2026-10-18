@@ -1,0 +1,95 @@
+{
+  "_note": "TRAINING (src/world/course/tutorial.ts builds it and holds its steps). Nine rooms, each door opening only once you have done the move the room before it asks for: move, jump up a ledge, double jump up a ledge, a ledge over a pit only a double jump and a mantle reach, a pit only a wall run crosses, DASH across a pit, a platform only a double jump reaches, a wall only a climb gets up, and last a superglide with a side bridge marked optional; then out into the lab. It starts behind the lab's right-hand gate and runs out up that bay (`out`, x across, facing +z), across the far end (turnZ to farZ), and back down the middle bay (`back`, facing -z) to its way out, the lab's middle gate. Every number here was measured on the real controller (tests/courses.test.ts drives it through this geometry): a room is passed by its move and not by the one before it. A slick face takes no wall run and no climb, and a mantle still takes its top: every ledge a jump has to reach is slick, or a climb would take any wall up to 8 m. Fall below a pit's deck by fallBelow and you are back at its door. Metres.",
+  "out": [
+    14,
+    28
+  ],
+  "back": [
+    -7,
+    7
+  ],
+  "turnZ": 178,
+  "farZ": 194,
+  "wallH": 15,
+  "start": 20,
+  "door": 4,
+  "deck": 1,
+  "step": 0.5,
+  "runUp": 10,
+  "fallBelow": 0.5,
+  "slick": 0.3,
+  "_move": "Room 1: forward to its far door.",
+  "move": {
+    "length": 20
+  },
+  "_jump": "Room 2: a slick ledge `height` up and `depth` deep across the bay, `at` metres in. A walk gets onto none; one jump gets onto it from 1.4 m to 3.6 m out.",
+  "jump": {
+    "length": 20,
+    "at": 8,
+    "height": 1.6,
+    "depth": 6
+  },
+  "_double": "Room 3: the same, `height` up: one jump from any distance gets onto none at 3.8 m and over; a double jump onto 4.0 m at 63 of 72 timings (the second jump 0.1 to 0.8 s after the first). It ends in a mantle at this height, which the next room names.",
+  "double": {
+    "length": 20,
+    "at": 8,
+    "height": 4,
+    "depth": 6
+  },
+  "_mantle": "Room 4: a step up onto a deck, the deck, a pit `pit` long, and a slick ledge whose top is `top` and `depth` deep. One jump at the edge does not get onto a 5.2 m top over the pit; the double jump, 0.2 to 0.7 s after it, does, with the mantle. The ledge ends 2.5 m short of the next door's wall, so from its top the door is reachable.",
+  "mantle": {
+    "length": 26,
+    "pit": 6,
+    "top": 5.2,
+    "depth": 4
+  },
+  "_wallRun": "Room 5: a step up, the deck, a pit `pit` long beside the lit wall (the bay's outer wall), the landing deck `landing` long and the floor on to the turn. Over a 1 m deck: one jump crosses 13.2 m, the double jump at its best 25.7 m, a wall run along the wall 45.2 m. 32 m is a quarter past the double jump's best and well inside the run's.",
+  "wallRun": {
+    "pit": 32,
+    "landing": 8,
+    "lit": "#3b8bff"
+  },
+  "_dash": "Room 6, the first of the way back: DASH comes on here. A step up, the deck, the pit `pit` long, and a slick ledge `top` and `depth` deep; the room's side walls are slick. The dash stops at the ledge's face, so it is the height you dash from that counts: from a jump the face's top is out of a mantle's reach, from a double jump it is a mantle away. A fall here gives the dash back at once.",
+  "dash": {
+    "length": 48,
+    "pit": 24,
+    "top": 5.5,
+    "depth": 8
+  },
+  "_high": "Room 7: a slick platform `height` up and `depth` deep across the bay `at` metres in: one jump onto none from 3.8 m, the double jump onto 4.0 m.",
+  "high": {
+    "length": 26,
+    "at": 4,
+    "height": 4,
+    "depth": 6
+  },
+  "_climb": "Room 8: a wall `height` up and `depth` thick across the bay `at` metres in, not slick: a climb from a sprint gets onto a wall up to 8 m from any approach, and nothing else onto 6 m.",
+  "climb": {
+    "length": 26,
+    "at": 4,
+    "height": 6,
+    "depth": 3
+  },
+  "_superglide": "Room 9, last: `runUp` metres of floor to a ledge `ledge` high and `top` deep across the superglide lane (the bay but its last `bridgeW` metres, behind a slick wall `wall` thick), the gap, a landing deck at the ledge's height `landing` long across the whole bay. The other lane is the optional way: `stairs` steps up to the ledge's height and a bridge along it over the pit. The gap is set between how far any approach gets past the ledge without a superglide (`without`, times `over`) and how far a superglide alone carries (`carry`, times `under`), both measured off this ledge.",
+  "superglide": {
+    "runUp": 14,
+    "ledge": 3.8,
+    "top": 0.6,
+    "landing": 9,
+    "over": 1.1,
+    "under": 0.9,
+    "bridgeW": 3,
+    "wall": 0.5,
+    "stairs": 8,
+    "without": 12.534,
+    "carry": 16.89
+  },
+  "_exit": "The way out: the lab's middle gate, its door `doorH` high, shut until the last room is done.",
+  "exit": {
+    "doorH": 3.5
+  },
+  "_steps": "A room you have been in this long, or fallen out of this many times, says what to change; hold interact `skipHold` seconds to skip a room.",
+  "stuckAfter": 60,
+  "stuckFalls": 3,
+  "skipHold": 1.2
+}
