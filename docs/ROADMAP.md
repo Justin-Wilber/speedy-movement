@@ -59,7 +59,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M36 | 2026-10-03 | City chunking and frustum culling |
 | M37 | 2026-10-04 | City streaming and loading bar |
 
-## In progress
+## v0.5.0 (2026-10-18)
 
 | # | Date | Milestone |
 | --- | --- | --- |
