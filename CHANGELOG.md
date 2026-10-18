@@ -9,6 +9,7 @@ All notable changes. Versions follow semantic versioning.
 - Start screen
 - Course engine: rooms, doors, hazards, clock and splits
 - Training course
+- THE RUN
 
 ## 0.4.0 (2026-10-04)
 

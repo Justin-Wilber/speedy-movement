@@ -111,6 +111,7 @@ export class Game {
     const out: Place[] = [];
     out.push({ id: "training", name: "TRAINING", blurb: "Every move, a room at a time. Each door opens when you do its move.", card: true, accent: "#7ddc8a" });
     out.push({ id: "lab", name: "MOVEMENT LAB", blurb: "A yard of stations: climb blocks, a wall run, gaps, a slide ramp, ropes and a speed trap.", card: true, accent: "#2ee6ff" });
+    out.push({ id: "therun", name: "THE RUN", blurb: "Nine rooms out and back against the clock, with splits, ranks and your best run's ghost.", card: true, accent: "#ffb020" });
     out.push({ id: "city", name: "THE CITY", blurb: "Free roam a 300 m city of roofs, ropes and jump pads. Nine districts to drop into.", card: true, accent: "#ff4fd8" });
     return out;
   }

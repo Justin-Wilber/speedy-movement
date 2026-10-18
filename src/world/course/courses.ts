@@ -5,8 +5,10 @@ import { WORLD_SOLIDS, solidFrom, type Solid } from "../../core/solids";
 import type { Player, MoveInput } from "../../core/player";
 import { emissive, PAL } from "../geo";
 import { buildCompound, makeBuilder, type CourseLayout, type Hazard } from "./course";
+import { CourseRun } from "./course";
 import cfg from "../../config/tutorial.json";
 import { TUTORIAL, STEPS, DASH_STEP, DIVIDERS, EXIT, DASH_HAZARD, OUT } from "./tutorial";
+import { THE_RUN } from "./therun";
 import type { CourseHud, TutorialHud } from "../../ui/hud";
 
 type CourseId = "training" | "therun";
@@ -24,6 +26,7 @@ export class Courses {
   /** the gates through the lab's back wall: THE RUN's, TRAINING's way out, TRAINING's way in */
   readonly gates: Array<[number, number]> = [];
   private layouts: CourseLayout[] = [];
+  private run: CourseRun;
   private step = -1;
   private stepSince = 0;
   private falls = 0;
@@ -39,6 +42,9 @@ export class Courses {
     private group: THREE.Group,
     draw = true,
   ) {
+    this.layouts.push(THE_RUN);
+    this.gates.push([THE_RUN.x - 2, THE_RUN.x + 2]);
+    this.run = new CourseRun(THE_RUN);
     this.layouts.push(TUTORIAL);
     this.gates.push([EXIT.x0, EXIT.x1]);
     this.gates.push([21.5 - 2, 21.5 + 2]);
@@ -113,6 +119,7 @@ export class Courses {
       this.resetTraining();
       this.setStep(0, now);
     }
+    if (id === "therun") this.run.reset();
   }
 
   restart(p: Player, now: number): void {
@@ -174,6 +181,9 @@ export class Courses {
         }
       }
     }
+    if (this.active === "therun") {
+      this.run.update(now, p.pos.x, p.pos.y, p.pos.z);
+    }
     if (this.active === "training" && this.step >= 0 && this.step < STEPS.length) {
       const s = STEPS[this.step];
       const c = { pos: p.pos, onGround: p.onGround };
@@ -206,8 +216,16 @@ export class Courses {
   }
 
   hud(now: number): CourseHud | null {
-    void now;
-    return null;
+    if (this.active !== "therun") return null;
+    const r = this.run;
+    const f = r.finished;
+    return {
+      title: "THE RUN",
+      time: r.startedAt !== null ? now - r.startedAt : null,
+      splits: r.startedAt !== null ? r.splits : [],
+      best: r.best,
+      finished: f ? { time: f.time, rank: f.rank, best: f.best, newBest: f.newBest, age: now - f.at } : null,
+    };
   }
 
   tutorialHud(now: number, p: Player): TutorialHud | null {

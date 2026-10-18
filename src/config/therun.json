@@ -1,0 +1,104 @@
+{
+  "_note": "THE RUN (src/world/course/therun.ts builds it): the time trial behind the lab's left-hand gate. Out up the left half (`out`, x across in course coordinates, facing +z) to the turn, across the far end (turnZ to farZ), and back down the other half (`back`, facing -z) to the finish line `finishAt` metres inside its last door, by the start. Every gate was measured on the real controller: a room is passed with its move and not with the one before it. Walls are `wallH`, over the 8 m a climb reaches. A slick face takes no wall run and no climb; a mantle still takes its top. Metres.",
+  "out": [
+    0.5,
+    12
+  ],
+  "back": [
+    -12,
+    -0.5
+  ],
+  "turnZ": 178,
+  "farZ": 194,
+  "wallH": 15,
+  "door": 4,
+  "deck": 1,
+  "step": 0.5,
+  "runUp": 8,
+  "fallBelow": 0.5,
+  "slick": 0.3,
+  "start": 20,
+  "finishAt": 3,
+  "_breach": "Room 1: a low wall `h` high and `d` deep across the bay `at` metres in, jumped at a sprint, and a box past it.",
+  "breach": {
+    "length": 20,
+    "at": 7,
+    "h": 1,
+    "d": 0.8
+  },
+  "_vent": "Room 2: a block `depth` deep across the bay `at` metres in, full height, with a slot `slot` high and `slotW` wide straight ahead of the door: crouched (1.19 m) fits, standing (1.83 m) does not, so a slide takes you through at speed.",
+  "vent": {
+    "length": 18,
+    "at": 7,
+    "depth": 4,
+    "slot": 1.25,
+    "slotW": 4
+  },
+  "_climb": "Room 3: a wall `height` high and `depth` deep across the bay `at` metres in, climbed (a climb reaches 8 m), and a ramp down its far side at `slope` degrees to slide. A double jump and a mantle top out under 5.5 m: no jump at any timing tops this wall without the climb.",
+  "climb": {
+    "length": 26,
+    "at": 5,
+    "height": 6.5,
+    "depth": 1,
+    "slope": 30
+  },
+  "_gap": "Room 4: a step, a deck `runUp` long, a pit `pit` across, a landing deck to the door. One jump crosses 11 m from 1 of 7 take-offs and 12 m from none; the double jump crosses 13 m from 43 of 63 timings. A slide jump crosses it too. Its side walls are slick, or a wall run would cross it.",
+  "gap": {
+    "pit": 13,
+    "landing": 8
+  },
+  "_wallRun": "Room 5: a step, a deck, a pit `pit` long beside the lit wall, and a landing deck. No jump crosses it; the wall run does.",
+  "wallRun": {
+    "pit": 32,
+    "landing": 17,
+    "lit": "#3b8bff"
+  },
+  "_superglide": "Room 6: training's superglide ledge and its measured gap, a landing deck `landing` long; the room is `length` long. Miss it and drop into the pit: climb out up its far side, the slow way.",
+  "superglide": {
+    "landing": 6,
+    "length": 42
+  },
+  "_slalom": "Room 7: pillars `pillarH` high to slide and weave between.",
+  "slalom": {
+    "length": 40,
+    "pillars": [
+      [
+        -9,
+        122
+      ],
+      [
+        -3.5,
+        114
+      ],
+      [
+        -9,
+        106
+      ],
+      [
+        -3.5,
+        98
+      ]
+    ],
+    "pillarH": 2.5
+  },
+  "_high": "Room 8: a slick platform `height` up across the half, and a screen past it with a gap `gapW` wide by the middle wall: double jump up, drop off and round the screen.",
+  "high": {
+    "length": 32,
+    "at": 6,
+    "height": 4,
+    "depth": 6,
+    "screenAt": 18,
+    "screenH": 2.2,
+    "gapW": 3
+  },
+  "_final": "Room 9: the sprint to the gold line.",
+  "final": {
+    "length": 44
+  },
+  "_ranks": "S is the route's time as the scripted run in tests/courses.test.ts measures it; A and B are that times `a` and `b`, rounded to the half second.",
+  "ranks": {
+    "S": 40,
+    "a": 1.2,
+    "b": 1.5
+  }
+}

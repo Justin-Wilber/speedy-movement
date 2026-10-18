@@ -68,6 +68,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M40 | 2026-10-17 | Start screen |
 | M41 | 2026-10-17 | Course engine: rooms, doors, hazards, clock and splits |
 | M42 | 2026-10-17 | Training course |
+| M43 | 2026-10-18 | THE RUN |
 
 ## Next
 

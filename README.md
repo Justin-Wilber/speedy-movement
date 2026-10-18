@@ -168,6 +168,13 @@ A walled yard of stations, each a move to practise: a speed strip with distance 
 at the angle a slide gains speed on, superglide ledges, a tower with a rope up its face and a zip line down the yard, a roof pad, climb blocks of 2, 4 and 8 m, a long wall to wall run along, gap decks a storey up and a tall wall marked with the
 wallbounce's window.
 
+### THE RUN
+
+A time trial, nine rooms out and back: jump a low wall, slide a vent too low to stand in, climb a wall no jump tops,
+double jump a gap, wall run a pit, superglide a gap (or climb out of it the slow way), slalom the pillars, take the high
+ground, and sprint for the gold line. Splits per room against your best, S to C ranks, your best time kept in the
+browser.
+
 ### The City
 
 A dense, vertical city about 300 m square: a 144 m central tower, decks and bridges round it, nine districts of roofs,
