@@ -129,6 +129,14 @@ export class Audio {
         this.burst(cfg.step.freq + Math.random() * 120, 1.2, cfg.step.level * Math.min(1, p.speed / 8), 0.09);
       }
     }
+    // a wall run steps too, a little brighter and louder than a sprint, against the wall
+    if (p.onWall) {
+      this.stride += dt * p.speed * 0.95;
+      if (this.stride >= Math.PI) {
+        this.stride -= Math.PI;
+        this.burst(cfg.step.freq * 1.6, 1.4, cfg.step.level * 1.2, 0.08);
+      }
+    }
     // the landing: a thud by how hard
     if (p.onGround && !this.wasGround) {
       const k = Math.min(1, p.landingSpeed / 14);
@@ -153,6 +161,7 @@ export class Audio {
     if (!this.ctx) return;
     if (name === "SUPERGLIDE") this.tone(660, 1320, 0.18, 0.25, "triangle");
     else if (name === "WALLBOUNCE" || name === "WALL KICK") this.burst(900, 1.5, 0.35, 0.12);
+    else if (name === "DOUBLE JUMP") this.burst(1600, 0.8, 0.3, 0.16, "highpass");
     else if (!good) this.tone(220, 180, 0.05, 0.12, "square");
   }
 
