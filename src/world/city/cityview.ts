@@ -47,12 +47,39 @@ function unitCube(): THREE.BoxGeometry {
   return g;
 }
 
+/**
+ * The city's material: the grid, and the top edges of every box lit in its district's colour. The edge is found in the
+ * fragment from where the pixel sits in its box (the cube's own position, 0 to 1 up) and how big the box is (the
+ * instance's scale), so the line is the same width in metres on a kerb and on a tower.
+ */
+function cityMaterial(): THREE.MeshStandardMaterial {
+  const m = addGrid(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.1 }), { strength: 0.14, line: 0x9fb4ff });
+  const gridCompile = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    gridCompile(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 aEdge;\nvarying vec3 vEdge;\nvarying vec3 vLocal;\nvarying vec3 vSize;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvEdge = aEdge;\nvLocal = position;\n#ifdef USE_INSTANCING\nvSize = vec3( length( instanceMatrix[0].xyz ), length( instanceMatrix[1].xyz ), length( instanceMatrix[2].xyz ) );\n#else\nvSize = vec3( 1.0 );\n#endif",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vEdge;\nvarying vec3 vLocal;\nvarying vec3 vSize;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        "#include <emissivemap_fragment>\nfloat toTop = ( 1.0 - vLocal.y ) * vSize.y;\nfloat toSide = min( ( 0.5 - abs( vLocal.x ) ) * vSize.x, ( 0.5 - abs( vLocal.z ) ) * vSize.z );\nfloat ew = 0.05;\nfloat edge = ( 1.0 - smoothstep( ew * 0.5, ew, toTop ) ) * ( 1.0 - smoothstep( ew * 0.5, ew, toSide ) );\nfloat rim = 1.0 - smoothstep( ew * 0.5, ew * 1.6, toTop );\ntotalEmissiveRadiance += vEdge * ( edge * 1.6 + rim * 0.06 );",
+      );
+  };
+  m.customProgramCacheKey = () => "city-edges";
+  return m;
+}
+
 /** the instanced boxes, in chunks a frustum can leave out */
 function buildBoxes(d: CityData, group: THREE.Group): number {
   const b = d.boxes;
   const n = b.length / 6;
   const districts = d.meta.districts;
-  const mat = addGrid(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.1 }), { strength: 0.14, line: 0x9fb4ff });
+  const mat = cityMaterial();
   const geo = unitCube();
   // 48 m chunks: about a hundred of them, each one draw that the frustum can drop
   const CHUNK = 48;
@@ -69,9 +96,11 @@ function buildBoxes(d: CityData, group: THREE.Group): number {
   const m4 = new THREE.Matrix4();
   const colour = new THREE.Color();
   const tint = new THREE.Color();
+  const edge = new THREE.Color();
   let drawn = 0;
   for (const list of lists) {
     const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    const edges = new Float32Array(list.length * 3);
     list.forEach((i, k) => {
       const [x0, x1, z0, z1, y0, y1] = [b[i * 6], b[i * 6 + 1], b[i * 6 + 2], b[i * 6 + 3], b[i * 6 + 4], b[i * 6 + 5]];
       m4.makeScale(Math.max(0.02, x1 - x0), Math.max(0.02, y1 - y0), Math.max(0.02, z1 - z0));
@@ -97,7 +126,14 @@ function buildBoxes(d: CityData, group: THREE.Group): number {
       colour.setHex(0x2a2f3d).lerp(tint.setHex(hue), 0.1).offsetHSL(0, 0, h * 0.12 + jitter * 0.025);
       if (y1 - y0 < 0.6 && x1 - x0 > 3 && z1 - z0 > 3) colour.offsetHSL(0, -0.05, 0.05);
       mesh.setColorAt(k, colour);
+      // lit edges on what can be stood on or run along: not on slivers, not under the street
+      const big = y1 > 0.4 && Math.max(x1 - x0, z1 - z0) > 0.6;
+      edge.setHex(hue).multiplyScalar(big ? 1 : 0);
+      edges.set([edge.r, edge.g, edge.b], k * 3);
     });
+    // each chunk its own copy of the cube, to carry its own edge colours
+    mesh.geometry = geo.clone();
+    mesh.geometry.setAttribute("aEdge", new THREE.InstancedBufferAttribute(edges, 3));
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();

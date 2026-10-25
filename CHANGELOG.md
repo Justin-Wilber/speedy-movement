@@ -2,6 +2,10 @@
 
 All notable changes. Versions follow semantic versioning.
 
+## Unreleased
+
+- City lighting: lit ledges by district
+
 ## 0.5.0 (2026-10-18)
 
 - Architecture, movement and testing docs; ADRs

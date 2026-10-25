@@ -70,6 +70,12 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M42 | 2026-10-17 | Training course |
 | M43 | 2026-10-18 | THE RUN |
 
+## In progress
+
+| # | Date | Milestone |
+| --- | --- | --- |
+| M44 | 2026-10-24 | City lighting: lit ledges by district |
+
 ## Next
 
 - A replay viewer for the ghost: scrub your best run and watch it from a free camera.
