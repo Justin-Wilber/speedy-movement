@@ -15,6 +15,15 @@ const BINDS: Record<string, string[]> = Object.fromEntries(Object.entries(DEFAUL
  */
 let GAME_KEYS: Set<string>;
 
+/**
+ * Put the player's bindings on (the Controls tab, src/ui/binds.ts): every action they changed takes their list, every
+ * other one the default. The keys the game swallows follow, so a key bound away reaches the browser again.
+ */
+export function setBinds(changes: Partial<Record<Action, string[]>>): void {
+  for (const a of Object.keys(DEFAULT_BINDS) as Action[]) BINDS[a] = [...(changes[a] ?? DEFAULT_BINDS[a])];
+  GAME_KEYS = Input.boundKeys();
+}
+
 /** the live bindings */
 export const currentBinds = (): Readonly<Record<Action, readonly string[]>> => BINDS as Record<Action, string[]>;
 

@@ -25,6 +25,7 @@ import { loadCity, buildCityRegion, type CityRegion } from "../world/city/cityvi
 import type { Courses } from "../world/course/courses";
 import { Audio } from "../audio/audio";
 import { padLabel } from "../input/gamepad";
+import { setBinds } from "../input/input";
 
 /** an input with nothing held, for the frames the menu is up */
 const NO_INPUT: MoveInput = { held: () => false, pressedNow: () => false };
@@ -253,6 +254,7 @@ export class Game {
     this.renderer.setQuality({ scale: s.renderScale, shadows: s.shadows, bloom: s.bloom });
     this.audio.volume = s.volume;
     this.input.pad.settings = s.pad;
+    setBinds(s.binds as Partial<Record<Action, string[]>>);
   }
 
   /** a key's name for the prompts: the pad's button when a controller is in hand */

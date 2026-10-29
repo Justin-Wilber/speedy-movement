@@ -75,6 +75,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | # | Date | Milestone |
 | --- | --- | --- |
 | M44 | 2026-10-24 | City lighting: lit ledges by district |
+| M45 | 2026-10-28 | Key rebinding |
 
 ## Next
 

@@ -5,6 +5,7 @@ All notable changes. Versions follow semantic versioning.
 ## Unreleased
 
 - City lighting: lit ledges by district
+- Key rebinding
 
 ## 0.5.0 (2026-10-18)
 

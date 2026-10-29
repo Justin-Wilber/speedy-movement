@@ -27,6 +27,8 @@ export interface Settings {
   volume: number;
   showFps: boolean;
   pad: PadSettings;
+  /** the actions the player rebound, and to what */
+  binds: Record<string, string[]>;
 }
 
 export const DEFAULTS: Settings = {
@@ -45,6 +47,7 @@ export const DEFAULTS: Settings = {
   volume: 0.7,
   showFps: false,
   pad: { ...PAD_DEFAULTS },
+  binds: {},
 };
 
 const KEY = "speedy.settings.v1";

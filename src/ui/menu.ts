@@ -5,6 +5,7 @@
 // what to offer (the places, whether a course is running); the game decides what each choice does.
 import { type Settings, DEFAULTS } from "./settings";
 import { ABILITIES } from "../abilities/abilities";
+import { renderBinds } from "./binds";
 
 /** somewhere the menu can send you */
 export interface Place {
@@ -132,6 +133,7 @@ export class Menu {
       ["mouse", "MOUSE & VIEW"],
       ["movement", "MOVEMENT"],
       ["video", "VIDEO"],
+      ["controls", "CONTROLS"],
       ["pad", "CONTROLLER"],
       ["audio", "AUDIO"],
     ];
@@ -197,6 +199,9 @@ export class Menu {
         toggle("Shadows", () => s.shadows, (v) => (s.shadows = v));
         toggle("Bloom", () => s.bloom, (v) => (s.bloom = v));
         toggle("Show FPS", () => s.showFps, (v) => (s.showFps = v));
+        break;
+      case "controls":
+        renderBinds(page, s.binds, () => changed());
         break;
       case "pad":
         num("Look speed (1 to 8)", () => s.pad.look, (v) => (s.pad.look = v), 1, 8, 1);

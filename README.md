@@ -115,6 +115,7 @@ Scroll down is bound to forward as well: each notch is one press, which is how a
 
 **Controller:** left stick move, right stick look, A jump, B crouch, X grab, LB ability, Y restart, Start menu. The
 prompts on screen follow the device in your hands and show Xbox or PlayStation names.
+Every key can be rebound in Settings, Controls.
 
 ## What you can do
 
