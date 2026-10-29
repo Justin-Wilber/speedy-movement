@@ -7,6 +7,7 @@ import * as THREE from "three";
 import cfg from "../config/abilities.json";
 import { MOVE } from "../core/movement";
 import { solidHit } from "../core/raycast";
+import { solidsIn } from "../core/solidgrid";
 import type { Player } from "../core/player";
 import type { Abilities, AbilityId } from "./abilities";
 
@@ -122,9 +123,17 @@ export class AbilityRuntime {
   /**
    * Where a DASH puts your feet for the eye at `at`: on the highest top under the eye within a body's radius (a block the
    * eye clears is stood on), else in the air at the eye's height less the eye's own; null when no body fits there.
+   * Going to the eye's height less its own with no box asked put the body inside a block 0.56 to 1.68 m tall, and the
+   * push-out threw it out of the block's side, 12 m once.
    */
   private feetFor(at: THREE.Vector3, eyeH: number): number | null {
-    return Math.max(0, at.y - eyeH);
+    const r = MOVE.radius;
+    const boxes = solidsIn(at.x - r, at.x + r, at.z - r, at.z + r).filter((s) => at.x + r > s.minX && at.x - r < s.maxX && at.z + r > s.minZ && at.z - r < s.maxZ);
+    let rest = 0;
+    for (const s of boxes) if (s.top <= at.y + 1e-4 && s.top > rest) rest = s.top;
+    const feet = Math.max(rest, at.y - eyeH);
+    const roof = boxes.some((s) => s.base < feet + MOVE.standHeight - 1e-4 && s.top > feet + 1e-4);
+    return roof ? null : feet;
   }
 
   /** one frame of whatever is in flight */
