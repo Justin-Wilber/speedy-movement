@@ -6,6 +6,7 @@ All notable changes. Versions follow semantic versioning.
 
 - City lighting: lit ledges by district
 - Key rebinding
+- Sub-stepped collision against tunnelling
 
 ## 0.5.0 (2026-10-18)
 

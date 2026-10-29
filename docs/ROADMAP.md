@@ -76,6 +76,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | --- | --- | --- |
 | M44 | 2026-10-24 | City lighting: lit ledges by district |
 | M45 | 2026-10-28 | Key rebinding |
+| M46 | 2026-10-29 | Sub-stepped collision against tunnelling |
 
 ## Next
 

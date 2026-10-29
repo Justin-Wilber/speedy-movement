@@ -1786,37 +1786,52 @@ export class Player {
     const bodyH = this.crouched || this.sliding ? MOVE.crouchHeight : MOVE.standHeight;
     const legFeet = feet;
 
-    // X. Push out to the face we came from, chosen by the PREVIOUS position.
+    // X. Push out to the face we came from, chosen by the PREVIOUS position. A move longer than the body's radius is
+    // tested along its way, a radius at a time: tested only where it ended, one 0.1 s frame at a sprint (a hitch)
+    // carried the body through a wall 0.25 m thick, and a grapple's pull through one at a steady 20 fps.
     const fromX = this.pos.x;
     const nx = fromX + this.vel.x * dt;
+    const legsX = Math.max(1, Math.ceil(Math.abs(nx - fromX) / r));
     let hitX = false;
-    for (const s of this.overlapping(nx, this.pos.z, r)) {
-      if (!this.blocks(s, legFeet, bodyH)) continue;
-      const mid = (s.minX + s.maxX) / 2;
-      this.pos.x = fromX <= mid ? s.minX - r : s.maxX + r;
-      hitX = true;
-      this.vel.x = 0;
-    }
-    if (!hitX && floorAt(nx, this.pos.z) > legFeet + MOVE.stepHeight) {
-      hitX = true;
-      this.vel.x = 0;
+    for (let k = 1; k <= legsX && !hitX; k++) {
+      const tx = fromX + ((nx - fromX) * k) / legsX;
+      for (const s of this.overlapping(tx, this.pos.z, r)) {
+        if (!this.blocks(s, legFeet, bodyH)) continue;
+        const mid = (s.minX + s.maxX) / 2;
+        const face = fromX <= mid ? s.minX - r : s.maxX + r;
+        if (!hitX || Math.abs(face - fromX) < Math.abs(this.pos.x - fromX)) this.pos.x = face;
+        hitX = true;
+        this.vel.x = 0;
+      }
+      // (and the edge of a sunken floor is a wall to who stands on the street beside it)
+      if (!hitX && floorAt(tx, this.pos.z) > legFeet + MOVE.stepHeight) {
+        hitX = true;
+        this.vel.x = 0;
+      }
     }
     if (!hitX) this.pos.x = nx;
 
-    // Z
+    // Z, along its way too
     const fromZ = this.pos.z;
     const nz = fromZ + this.vel.z * dt;
+    const legsZ = Math.max(1, Math.ceil(Math.abs(nz - fromZ) / r));
     let hitZ = false;
-    for (const s of this.overlapping(this.pos.x, nz, r)) {
-      if (!this.blocks(s, legFeet, bodyH)) continue;
-      const mid = (s.minZ + s.maxZ) / 2;
-      this.pos.z = fromZ <= mid ? s.minZ - r : s.maxZ + r;
-      hitZ = true;
-      this.vel.z = 0;
-    }
-    if (!hitZ && floorAt(this.pos.x, nz) > legFeet + MOVE.stepHeight) {
-      hitZ = true;
-      this.vel.z = 0;
+    for (let k = 1; k <= legsZ && !hitZ; k++) {
+      const tz = fromZ + ((nz - fromZ) * k) / legsZ;
+      // (the nearest face of all it meets: a long frame's leg stopped at the first box in the list, 0.25 m inside a
+      // nearer wall slice when the far one came first)
+      for (const s of this.overlapping(this.pos.x, tz, r)) {
+        if (!this.blocks(s, legFeet, bodyH)) continue;
+        const mid = (s.minZ + s.maxZ) / 2;
+        const face = fromZ <= mid ? s.minZ - r : s.maxZ + r;
+        if (!hitZ || Math.abs(face - fromZ) < Math.abs(this.pos.z - fromZ)) this.pos.z = face;
+        hitZ = true;
+        this.vel.z = 0;
+      }
+      if (!hitZ && floorAt(this.pos.x, tz) > legFeet + MOVE.stepHeight) {
+        hitZ = true;
+        this.vel.z = 0;
+      }
     }
     if (!hitZ) this.pos.z = nz;
 
@@ -1870,6 +1885,32 @@ export class Player {
     }
     const ceiling = this.onGround ? feetY + MOVE.stepHeight : feetY;
     let ground = this.groundUnder(this.pos.x, this.pos.z, r, Math.max(ceiling, this.pos.y));
+    // A step up into a space too low to stand in is a wall, not a step: stepping up put the head inside the box over
+    // it, and the next frame's push-out threw you sideways, up to half that box's width (10 m seen; about 373 places in
+    // the city, most on the tower's upper floors). Each axis that carried you onto it goes back, so a step brushed at an
+    // angle is slid along.
+    if (!wasAir && ground > this.pos.y + 1e-4) {
+      const top = Math.max(ceiling, this.pos.y);
+      const low = (x: number, z: number): boolean => {
+        const g = this.groundUnder(x, z, r, top);
+        return g > this.pos.y + 1e-4 && this.overlapping(x, z, r).some((s) => s.base > g + 1e-4 && s.base < g + bodyH - 1e-4);
+      };
+      if (low(this.pos.x, this.pos.z)) {
+        if (!low(fromX, this.pos.z)) {
+          this.pos.x = fromX;
+          this.vel.x = 0;
+        } else if (!low(this.pos.x, fromZ)) {
+          this.pos.z = fromZ;
+          this.vel.z = 0;
+        } else {
+          this.pos.x = fromX;
+          this.pos.z = fromZ;
+          this.vel.x = 0;
+          this.vel.z = 0;
+        }
+        ground = this.groundUnder(this.pos.x, this.pos.z, r, top);
+      }
+    }
     if (this.pos.y <= ground + 1e-4) {
       // a step UP while already on the ground is a step, not a landing: the view keeps its height for a moment and
       // catches up
