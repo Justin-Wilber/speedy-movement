@@ -34,6 +34,10 @@ const NEAR: Solid[] = [];
 
 /** metres a body may touch a box by without being in it */
 const SKIN = 1e-7;
+/** how many of the nearest spots still in something pushOut looks on from, at each depth */
+const PUSH_FRONTIER = 12;
+/** the furthest pushOut moves a body, metres: further is a throw */
+const PUSH_MOST = 2.5;
 
 /** the rectangle the player is kept inside */
 export interface Bounds {
@@ -206,6 +210,8 @@ export class Player {
   private zipRegenAt = 0;
   /** a zip line is in reach and in view: the HUD shows the interact prompt */
   zipPrompt = false;
+  /** no wall run before this (just off a rope's end, or out of a pull) */
+  private noWallUntil = -Infinity;
   /** when the last jump off the ground was (the double jump's grace counts from it) */
   private groundJumpAt = -Infinity;
 
@@ -382,6 +388,7 @@ export class Player {
    */
   pulledOff(now: number): void {
     this.leaveWall(now);
+    this.noWallUntil = now + EXTRA.wallRun.offFor;
   }
 
   /** change the area the player is kept inside (the lab, a course, the city) */
@@ -459,6 +466,50 @@ export class Player {
   private overhead(reach: number): boolean {
     const head = this.pos.y + this.height;
     return this.overlapping(this.pos.x, this.pos.z, MOVE.radius).some((s) => s.base >= head - 1e-4 && s.base < head + reach);
+  }
+
+  /**
+   * Out of what the body is already in, to the nearest spot that is free: each face of each box it is in, and of what
+   * that lands it in, three deep. Pushing out by a box's middle went 2.21 m where 0.48 m got out; and box by box,
+   * without asking where each push left it, a cluster of thin slices threw a body 9.9 m into a building where 0.69 m
+   * got out.
+   */
+  private pushOut(feet: number, height: number): void {
+    const r = MOVE.radius;
+    const inAt = (x: number, z: number): Solid[] => this.overlapping(x, z, r).filter((s) => this.blocks(s, feet, height));
+    const x0 = this.pos.x;
+    const z0 = this.pos.z;
+    if (!inAt(x0, z0).length) return;
+    let frontier: Array<[number, number]> = [[x0, z0]];
+    let best: [number, number] | null = null;
+    let bestD = Infinity;
+    for (let depth = 0; depth < 3; depth++) {
+      const next: Array<[number, number]> = [];
+      for (const [px, pz] of frontier) {
+        for (const s of inAt(px, pz)) {
+          for (const [cx, cz] of [
+            [s.minX - r, pz],
+            [s.maxX + r, pz],
+            [px, s.minZ - r],
+            [px, s.maxZ + r],
+          ] as Array<[number, number]>) {
+            const d = Math.hypot(cx - x0, cz - z0);
+            if (d >= bestD) continue;
+            if (!inAt(cx, cz).length) {
+              best = [cx, cz];
+              bestD = d;
+            } else next.push([cx, cz]);
+          }
+        }
+      }
+      frontier = next.sort((a, b) => Math.hypot(a[0] - x0, a[1] - z0) - Math.hypot(b[0] - x0, b[1] - z0)).slice(0, PUSH_FRONTIER);
+    }
+    // (and only so far: past it the nearest face found can be a big box's far one, 44 m off where 2 m would do; such a
+    // body is left to walk out)
+    if (best && bestD <= PUSH_MOST) {
+      this.pos.x = best[0];
+      this.pos.z = best[1];
+    }
   }
 
   /** does a box stand in the way of a body from `feet` up `height`: above a step, and below the head */
@@ -806,6 +857,7 @@ export class Player {
       // (not gliding, and not just off a rope's end or a pull: a rope that stops under its roof ran you along the wall
       // away from it)
       if (this.onGround || this.climbing || this.mantle || this.gliding) return;
+      if (now < this.noWallUntil) return;
       // (its own reach, not the climb's: a body run along a wall rides a little further off it than the climb takes)
       const n = this.wallNear(W.reach, true);
       if (!n) return;
@@ -1273,6 +1325,12 @@ export class Player {
     for (const s of this.overlapping(px, pz, r * 0.6)) {
       if (s.top > ledge + 1e-4 && s.base < ledge + MOVE.crouchHeight) return false;
     }
+    // Nothing over the head on the way up: a mantle runs with collision off and any slab counts as a ledge, so crouch,
+    // jump and forward went up through the ceiling onto the floor above, 124 of 164 tries on the city tower's floors.
+    const head = feet + this.height;
+    for (const s of this.overlapping(this.pos.x, this.pos.z, r * 0.9)) {
+      if (s.base >= head - 1e-4 && s.base < ledge + MOVE.crouchHeight) return false;
+    }
     const rise = ledge - feet;
     const duration =
       rise > MOVE.mantleHeight * 0.75 ? MOVE.mantleDurationHigh : rise > MOVE.mantleHeight * 0.5 ? MOVE.mantleDurationAbove : rise > MOVE.mantleHeight * 0.25 ? MOVE.mantleDurationLevel : MOVE.mantleDurationBelow;
@@ -1571,6 +1629,7 @@ export class Player {
     this.zipExitAt = now;
     this.zipRegenAt = now;
     this.onGround = false;
+    this.noWallUntil = now + EXTRA.wallRun.offFor;
   }
 
   private capHorizontal(max: number): void {
@@ -1619,12 +1678,29 @@ export class Player {
   /** The end of the rope throws you off at up to ziplineExitEndMax. At the top of a steep rope it puts you onto the floor you rode up to. */
   private zipEnd(now: number, z: ZipRide, fx: number, fz: number): void {
     if (z.steep && z.dy * z.sign > 0) {
-      this.vel.set(fx * MOVE.ziplineSteepExitPush, jumpVelocityFor(MOVE.ziplineJumpPop), fz * MOVE.ziplineSteepExitPush);
+      const { x, z: toZ } = this.floorAhead(fx, fz);
+      this.vel.set(x * MOVE.ziplineSteepExitPush, jumpVelocityFor(MOVE.ziplineJumpPop), toZ * MOVE.ziplineSteepExitPush);
     } else {
       const v = this.vel.length();
       if (v > MOVE.ziplineExitEndMax) this.vel.multiplyScalar(MOVE.ziplineExitEndMax / v);
     }
     this.leaveZip(now);
+  }
+
+  /**
+   * The way off the top of a rope: the way you look if there is floor there, else the nearest way round it that has
+   * some. The look alone put 10 of 16 rides up a glass lift off the far side, 27 m down to the street.
+   */
+  private floorAhead(fx: number, fz: number): { x: number; z: number } {
+    const feet = this.pos.y;
+    const R = EXTRA.zipTop;
+    for (let i = 0; i < 8; i++) {
+      const a = ((i + 1) >> 1) * (i % 2 ? 1 : -1) * (Math.PI / 4);
+      const x = fx * Math.cos(a) - fz * Math.sin(a);
+      const z = fx * Math.sin(a) + fz * Math.cos(a);
+      if (this.groundUnder(this.pos.x + x * R.reach, this.pos.z + z * R.reach, MOVE.radius, feet + R.over) >= feet - R.under) return { x, z };
+    }
+    return { x: fx, z: fz };
   }
 
   // ---------- ground, slide, air ----------
@@ -1784,6 +1860,10 @@ export class Player {
     const r = MOVE.radius;
     const feet = this.pos.y;
     const bodyH = this.crouched || this.sliding ? MOVE.crouchHeight : MOVE.standHeight;
+    this.pushOut(feet, bodyH);
+    // What it is still in, with no free spot near enough to find, it walks out of: the moves below pushed out by a
+    // box's middle, and from inside one that was a throw of up to 44 m.
+    const stuckIn = new Set(this.overlapping(this.pos.x, this.pos.z, r).filter((s) => this.blocks(s, feet, bodyH)));
     const legFeet = feet;
 
     // X. Push out to the face we came from, chosen by the PREVIOUS position. A move longer than the body's radius is
@@ -1797,6 +1877,7 @@ export class Player {
       const tx = fromX + ((nx - fromX) * k) / legsX;
       for (const s of this.overlapping(tx, this.pos.z, r)) {
         if (!this.blocks(s, legFeet, bodyH)) continue;
+        if (stuckIn.has(s)) continue;
         const mid = (s.minX + s.maxX) / 2;
         const face = fromX <= mid ? s.minX - r : s.maxX + r;
         if (!hitX || Math.abs(face - fromX) < Math.abs(this.pos.x - fromX)) this.pos.x = face;
@@ -1822,6 +1903,7 @@ export class Player {
       // nearer wall slice when the far one came first)
       for (const s of this.overlapping(this.pos.x, tz, r)) {
         if (!this.blocks(s, legFeet, bodyH)) continue;
+        if (stuckIn.has(s)) continue;
         const mid = (s.minZ + s.maxZ) / 2;
         const face = fromZ <= mid ? s.minZ - r : s.maxZ + r;
         if (!hitZ || Math.abs(face - fromZ) < Math.abs(this.pos.z - fromZ)) this.pos.z = face;

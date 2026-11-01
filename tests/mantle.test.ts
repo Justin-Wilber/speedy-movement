@@ -27,6 +27,20 @@ describe("mantle", () => {
     expect(sim.p.pos.z).toBeLessThan(-6);
   });
 
+  it("refuses a ledge with no room to stand on it", () => {
+    // a ledge with a ceiling 1 m over its top: a crouched body does not fit
+    world([
+      [-5, 5, -10, -6, 0, 1.8],
+      [-5, 5, -10, -6.2, 2.8, 40],
+    ]);
+    const sim = runAt(-6);
+    let stoodOn = false;
+    sim.run(1.5, (s) => {
+      stoodOn ||= s.p.onGround && Math.abs(s.p.pos.y - 1.8) < 1e-3;
+    });
+    expect(stoodOn).toBe(false);
+  });
+
   it("carries some of the speed you arrived with over the top", () => {
     ledgeAhead(1.6);
     const sim = runAt(-6);
