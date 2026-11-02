@@ -1864,7 +1864,15 @@ export class Player {
     // What it is still in, with no free spot near enough to find, it walks out of: the moves below pushed out by a
     // box's middle, and from inside one that was a throw of up to 44 m.
     const stuckIn = new Set(this.overlapping(this.pos.x, this.pos.z, r).filter((s) => this.blocks(s, feet, bodyH)));
-    const legFeet = feet;
+    // On the ground, the feet climb with the legs: each leg after the first is tested from the floor the last one
+    // reached, a step up at most. Tested all from the frame's first feet, one 0.1 s frame at a sprint met a flight's
+    // third tread as a wall, and at a steady 15 fps every frame did. One leg, the common frame, is as it was.
+    let legFeet = feet;
+    const climb = (x: number, z: number) => {
+      if (!this.onGround) return;
+      const g = this.groundUnder(x, z, r, legFeet + MOVE.stepHeight);
+      if (g > legFeet + 1e-4 && !this.overlapping(x, z, r).some((s) => this.blocks(s, g, bodyH))) legFeet = g;
+    };
 
     // X. Push out to the face we came from, chosen by the PREVIOUS position. A move longer than the body's radius is
     // tested along its way, a radius at a time: tested only where it ended, one 0.1 s frame at a sprint (a hitch)
@@ -1875,6 +1883,7 @@ export class Player {
     let hitX = false;
     for (let k = 1; k <= legsX && !hitX; k++) {
       const tx = fromX + ((nx - fromX) * k) / legsX;
+      if (k > 1) climb(fromX + ((nx - fromX) * (k - 1)) / legsX, this.pos.z);
       for (const s of this.overlapping(tx, this.pos.z, r)) {
         if (!this.blocks(s, legFeet, bodyH)) continue;
         if (stuckIn.has(s)) continue;
@@ -1899,6 +1908,7 @@ export class Player {
     let hitZ = false;
     for (let k = 1; k <= legsZ && !hitZ; k++) {
       const tz = fromZ + ((nz - fromZ) * k) / legsZ;
+      if (k > 1) climb(this.pos.x, fromZ + ((nz - fromZ) * (k - 1)) / legsZ);
       // (the nearest face of all it meets: a long frame's leg stopped at the first box in the list, 0.25 m inside a
       // nearer wall slice when the far one came first)
       for (const s of this.overlapping(this.pos.x, tz, r)) {
