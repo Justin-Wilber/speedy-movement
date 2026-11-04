@@ -150,6 +150,15 @@ export class Menu {
         set(v);
         changed();
       });
+      // (a wheel over a focused number box scrolled the value, not the page)
+      input.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          input.blur();
+        },
+        { passive: false },
+      );
       page.append(el("label", {}, el("span", { text: label }), input));
     };
     const pick = <T extends string>(label: string, get: () => T, set: (v: T) => void, options: Array<[T, string]>) => {
