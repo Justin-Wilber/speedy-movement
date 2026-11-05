@@ -9,6 +9,7 @@ import { CourseRun } from "./course";
 import cfg from "../../config/tutorial.json";
 import { TUTORIAL, STEPS, DASH_STEP, DIVIDERS, EXIT, DASH_HAZARD, OUT } from "./tutorial";
 import { THE_RUN } from "./therun";
+import { Ghost } from "../../game/ghost";
 import type { CourseHud, TutorialHud } from "../../ui/hud";
 
 type CourseId = "training" | "therun";
@@ -27,6 +28,7 @@ export class Courses {
   readonly gates: Array<[number, number]> = [];
   private layouts: CourseLayout[] = [];
   private run: CourseRun;
+  private ghost: Ghost;
   private step = -1;
   private stepSince = 0;
   private falls = 0;
@@ -45,6 +47,8 @@ export class Courses {
     this.layouts.push(THE_RUN);
     this.gates.push([THE_RUN.x - 2, THE_RUN.x + 2]);
     this.run = new CourseRun(THE_RUN);
+    this.ghost = new Ghost(group, THE_RUN.id);
+    this.run.onFinish = (time, newBest) => this.ghost.finish(time, newBest);
     this.layouts.push(TUTORIAL);
     this.gates.push([EXIT.x0, EXIT.x1]);
     this.gates.push([21.5 - 2, 21.5 + 2]);
@@ -120,6 +124,7 @@ export class Courses {
       this.setStep(0, now);
     }
     if (id === "therun") this.run.reset();
+    if (id === "therun") this.ghost.stop();
   }
 
   restart(p: Player, now: number): void {
@@ -128,6 +133,7 @@ export class Courses {
 
   stop(): void {
     this.active = null;
+    this.ghost.stop();
   }
 
   private setStep(i: number, now: number): void {
@@ -161,6 +167,7 @@ export class Courses {
         if (this.step < 0) this.setStep(0, now);
       } else if (this.active === "training" && here === null && this.step >= STEPS.length - 1) this.doneAt = now;
       if (here !== "training") this.active = here;
+      this.ghost.stop();
     }
     // the door panels rise as they open
     for (const d of [...this.doors, this.exitDoor]) {
@@ -182,7 +189,11 @@ export class Courses {
       }
     }
     if (this.active === "therun") {
+      const was = this.run.startedAt;
       this.run.update(now, p.pos.x, p.pos.y, p.pos.z);
+      if (was === null && this.run.startedAt !== null) this.ghost.begin(now);
+      if (this.run.startedAt !== null) this.ghost.record(now, p);
+      this.ghost.update(now);
     }
     if (this.active === "training" && this.step >= 0 && this.step < STEPS.length) {
       const s = STEPS[this.step];

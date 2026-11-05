@@ -174,7 +174,7 @@ wallbounce's window.
 A time trial, nine rooms out and back: jump a low wall, slide a vent too low to stand in, climb a wall no jump tops,
 double jump a gap, wall run a pit, superglide a gap (or climb out of it the slow way), slalom the pillars, take the high
 ground, and sprint for the gold line. Splits per room against your best, S to C ranks, your best time kept in the
-browser.
+browser, and a ghost of your best run to race.
 
 ### The City
 

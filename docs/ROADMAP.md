@@ -70,7 +70,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M42 | 2026-10-17 | Training course |
 | M43 | 2026-10-18 | THE RUN |
 
-## In progress
+## v0.6.0 (2026-11-04)
 
 | # | Date | Milestone |
 | --- | --- | --- |
@@ -78,6 +78,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M45 | 2026-10-28 | Key rebinding |
 | M46 | 2026-10-29 | Sub-stepped collision against tunnelling |
 | M47 | 2026-11-01 | Movement review fixes: ceilings, push-out, rope tops |
+| M48 | 2026-11-04 | Ghost of your best run |
 
 ## Next
 
