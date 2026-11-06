@@ -2,6 +2,10 @@
 
 All notable changes. Versions follow semantic versioning.
 
+## Unreleased
+
+- Course proofs by simulation
+
 ## 0.6.0 (2026-11-04)
 
 - City lighting: lit ledges by district

@@ -244,6 +244,8 @@ The suite drives the real controller headlessly through a scripted input and a f
 (`tests/helpers/sim.ts`). It checks the model against its own numbers: the time to each acceleration band, the stop,
 the crouch, the jump's apex at four frame rates, the slide's boost, cooldown and closed-form friction against a 100 kHz
 integration, the mantle and its refusals, a frame-perfect superglide and its named misses, the climb's reach and its zones, the wall run, zip line rides, and the collision grid against brute force on thousands of random boxes and rays.
+The courses are proved on their real geometry: a jump gets onto training's JUMP ledge and one jump does not get onto
+its DOUBLE JUMP ledge while two do; standing does not fit through THE RUN's vent and a slide does.
 GitHub Actions type-checks, tests and builds every push.
 More in [docs/TESTING.md](docs/TESTING.md).
 

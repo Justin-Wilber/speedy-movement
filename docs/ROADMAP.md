@@ -80,6 +80,12 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M47 | 2026-11-01 | Movement review fixes: ceilings, push-out, rope tops |
 | M48 | 2026-11-04 | Ghost of your best run |
 
+## In progress
+
+| # | Date | Milestone |
+| --- | --- | --- |
+| M49 | 2026-11-05 | Course proofs by simulation |
+
 ## Next
 
 - A replay viewer for the ghost: scrub your best run and watch it from a free camera.
