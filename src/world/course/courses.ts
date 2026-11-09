@@ -202,7 +202,8 @@ export class Courses {
       if (input.held("interact")) {
         if (!Number.isFinite(this.skipFrom)) this.skipFrom = now;
       } else this.skipFrom = -Infinity;
-      const skipped = now - this.skipFrom >= cfg.skipHold;
+      // (a hold that never began is no skip: -Infinity away is always "long enough", and every room skipped itself)
+      const skipped = Number.isFinite(this.skipFrom) && now - this.skipFrom >= cfg.skipHold;
       if (s.done(c) || skipped) {
         if (skipped) this.skipTo(this.step + 1, p);
         this.setStep(this.step + 1, now);

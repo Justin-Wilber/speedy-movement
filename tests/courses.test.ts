@@ -6,6 +6,8 @@ import { buildCompound, makeBuilder, type CourseLayout } from "../src/world/cour
 import { TUTORIAL, JUMP, DOUBLE, OX } from "../src/world/course/tutorial";
 import { THE_RUN, VENT, RUN_X } from "../src/world/course/therun";
 import { Script, Sim, spawn, world } from "./helpers/sim";
+import * as THREE from "three";
+import { Courses } from "../src/world/course/courses";
 
 function build(L: CourseLayout): void {
   world();
@@ -64,5 +66,19 @@ describe("THE RUN", () => {
     slide.input.hold("crouch");
     slide.run(1.5);
     expect(slide.p.pos.z).toBeGreaterThan(VENT.z1);
+  });
+});
+
+describe("training's steps", () => {
+  it("stays on its first room until its move is done, with nothing held", () => {
+    world();
+    const courses = new Courses(new THREE.Group(), false);
+    const sim = new Sim(spawn(), new Script(), 60);
+    courses.start("training", sim.p, 0);
+    for (let i = 0; i < 120; i++) {
+      sim.step();
+      courses.update(sim.t, sim.dt, sim.p, sim.input);
+    }
+    expect(courses.tutorialHud(sim.t, sim.p)?.step).toBe(1);
   });
 });
