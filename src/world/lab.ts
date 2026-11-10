@@ -263,7 +263,8 @@ export function buildLab(): Lab {
       if (inLane && lastZ > g0 && z <= g0) trapIn = now;
       if (inLane && trapIn !== null && lastZ > g1 && z <= g1) {
         const t = now - trapIn;
-        region.trap = { speed: (g0 - g1) / Math.max(1e-3, t), at: now };
+        // (both gates in one frame is a teleport, not a run: it read 10,000 m/s)
+        if (t > 0.1) region.trap = { speed: (g0 - g1) / t, at: now };
         trapIn = null;
       }
       if (!inLane) trapIn = null;
