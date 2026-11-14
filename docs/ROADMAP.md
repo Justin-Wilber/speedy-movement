@@ -85,6 +85,7 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | # | Date | Milestone |
 | --- | --- | --- |
 | M49 | 2026-11-05 | Course proofs by simulation |
+| M50 | 2026-11-13 | City stats tool |
 
 ## Next
 

@@ -96,6 +96,7 @@ npm run preview     # serve that build at http://localhost:4173/
 | `npm run preview` | serve the production build |
 | `npm test` | the test suite (Vitest) |
 | `npm run typecheck` | the TypeScript compiler, no output |
+| `npm run city:stats` | numbers about the city's layout, read off its baked data |
 
 ## Controls
 

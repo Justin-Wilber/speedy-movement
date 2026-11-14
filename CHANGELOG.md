@@ -5,6 +5,7 @@ All notable changes. Versions follow semantic versioning.
 ## Unreleased
 
 - Course proofs by simulation
+- City stats tool
 
 ## 0.6.0 (2026-11-04)
 
