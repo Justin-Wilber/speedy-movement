@@ -9,7 +9,7 @@ import * as THREE from "three";
 /** the palette: surfaces stay quiet so the lit lines and the neon carry the reading */
 export const PAL = {
   floor: 0x8d939e,
-  wall: 0x3a4152,
+  wall: 0x4d566c,
   panel: 0x262b38,
   plat: 0x6f7787,
   cover: 0x9aa3b2,
