@@ -123,7 +123,7 @@ function buildBoxes(d: CityData, group: THREE.Group): number {
       // over the street), and a small step between neighbours so a wall of slices is not one flat colour
       const h = Math.min(1, y1 / 60);
       const jitter = ((i * 2654435761) % 1000) / 1000;
-      colour.setHex(0x2a2f3d).lerp(tint.setHex(hue), 0.1).offsetHSL(0, 0, h * 0.12 + jitter * 0.025);
+      colour.setHex(0x434a5e).lerp(tint.setHex(hue), 0.12).offsetHSL(0, 0, h * 0.12 + jitter * 0.025);
       if (y1 - y0 < 0.6 && x1 - x0 > 3 && z1 - z0 > 3) colour.offsetHSL(0, -0.05, 0.05);
       mesh.setColorAt(k, colour);
       // lit edges on what can be stood on or run along: not on slivers, not under the street

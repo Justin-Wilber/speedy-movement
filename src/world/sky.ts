@@ -73,7 +73,7 @@ export const LOOKS: Record<"dusk" | "night", Look> = {
   // the lab: a low warm sun across a cool sky, long readable shadows
   dusk: { zenith: 0x2c4f86, horizon: 0xf0b48a, ground: 0x6d6570, sun: 0xffd6a8, sunDir: [0.72, 0.5, -0.3], light: 0xffe2c4, intensity: 2.6, fillSky: 0x9ab8e8, fillGround: 0x8a6f62, fill: 1.25, stars: 0, fog: [80, 340], exposure: 1.0 },
   // the city: a violet night, a pale moon, the neon doing the lighting
-  night: { zenith: 0x05060f, horizon: 0x2a1840, ground: 0x0b0a12, sun: 0xb9c8ff, sunDir: [-0.35, 0.55, -0.6], light: 0x8ea2ff, intensity: 0.55, fillSky: 0x3a3f7a, fillGround: 0x1a1022, fill: 0.9, stars: 0.9, fog: [60, 420], exposure: 1.15 },
+  night: { zenith: 0x05060f, horizon: 0x2a1840, ground: 0x0b0a12, sun: 0xb9c8ff, sunDir: [-0.35, 0.55, -0.6], light: 0x8ea2ff, intensity: 0.55, fillSky: 0x5a62b0, fillGround: 0x2a1a3a, fill: 1.9, stars: 0.9, fog: [70, 460], exposure: 1.3 },
 };
 
 export interface Sky {
