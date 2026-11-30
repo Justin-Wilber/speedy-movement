@@ -80,12 +80,13 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M47 | 2026-11-01 | Movement review fixes: ceilings, push-out, rope tops |
 | M48 | 2026-11-04 | Ghost of your best run |
 
-## In progress
+## v1.0.0 (2026-11-30)
 
 | # | Date | Milestone |
 | --- | --- | --- |
 | M49 | 2026-11-05 | Course proofs by simulation |
 | M50 | 2026-11-13 | City stats tool |
+| M51 | 2026-11-30 | 1.0: screenshots, badges, changelog |
 
 ## Next
 

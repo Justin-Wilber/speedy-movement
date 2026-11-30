@@ -1,5 +1,12 @@
 # Speedy Movement
 
+![CI](https://github.com/Justin-Wilber/speedy-movement/actions/workflows/ci.yml/badge.svg)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![three.js](https://img.shields.io/badge/three.js-r170-black)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+![The start screen](docs/images/menu.png)
+
 **A first-person movement sandbox that runs in the browser.** Sprint, slide, mantle, climb walls, wall run, ride zip
 lines, superglide, and chain it all together across a training course, a movement lab, a time trial
 and a 300-metre neon city.
@@ -158,6 +165,8 @@ cooldown. Settings has a practice switch with no cooldowns.
 
 ### Training
 
+![Training](docs/images/training.png)
+
 Nine rooms, each teaching one move, and each door opening only once you have done the move the room asks for: MOVE,
 JUMP, DOUBLE JUMP, MANTLE, WALL RUN, DASH, HIGH GROUND, CLIMB and SUPERGLIDE (with an optional bridge for anyone who
 cannot time it yet). A marker shows where to go, a room you are stuck in tells you what to change, and holding interact
@@ -166,11 +175,15 @@ and the move before it does not, and the tests prove it.
 
 ### The Movement Lab
 
+![The Movement Lab](docs/images/lab-climbs.png)
+
 A walled yard of stations, each a move to practise: a speed strip with distance marks and a speed trap, a slide ramp
 at the angle a slide gains speed on, superglide ledges, a tower with a rope up its face and a zip line down the yard, a roof pad, climb blocks of 2, 4 and 8 m, a long wall to wall run along, gap decks a storey up and a tall wall marked with the
 wallbounce's window.
 
 ### THE RUN
+
+![THE RUN](docs/images/therun.png)
 
 A time trial, nine rooms out and back: jump a low wall, slide a vent too low to stand in, climb a wall no jump tops,
 double jump a gap, wall run a pit, superglide a gap (or climb out of it the slow way), slalom the pillars, take the high
@@ -178,6 +191,8 @@ ground, and sprint for the gold line. Splits per room against your best, S to C 
 browser, and a ghost of your best run to race.
 
 ### The City
+
+![The City](docs/images/city-overview.png)
 
 A dense, vertical city about 300 m square: a 144 m central tower, decks and bridges round it, nine districts of roofs,
 stairs, fire escapes and alleys, 13 ropes and lifts and 49 jump pads. Free roam, drop into any district from the menu,
@@ -187,6 +202,8 @@ The city's layout was made with a licensed commercial art kit that this reposito
 is the layout's collision: 145,029 boxes, exactly what you stand on, climb and run along. The game draws the city as
 those boxes, a night graybox with a metre grid on every face and the top edge of every ledge lit in its district's
 colour, so every ledge a mantle or a wall run could take reads from across the street.
+
+![A street in the city](docs/images/city-street2.png)
 
 ## How it works
 
