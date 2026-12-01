@@ -36,6 +36,7 @@ expect(sim.p.pos.y).toBeCloseTo(2.0, 4);                // and puts you on top
 | `abilities.test.ts` | DASH's distance, its stop at a wall, its cooldown, its momentum; GRAPPLE's refusal and pull; SLAM's apex and order; LEAP's glide |
 | `pads.test.ts` | a roof pad lands you on its roof and holds its column |
 | `courses.test.ts` | training's JUMP and DOUBLE JUMP rooms pass with their move and not without; THE RUN's vent takes a slide and not a standing body; training waits on its first room |
+| `leaderboard.test.ts` | a finish goes in time order and says where it landed; the board keeps ten; a tie goes below the earlier time |
 | `citydata.test.ts` | the city's binary parses to its meta's count; ropes, pads and spawns are inside the play area; every raised pad stands on a box |
 
 ## Writing a new one

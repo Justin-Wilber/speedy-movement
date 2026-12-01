@@ -179,7 +179,44 @@ h3 {
   cursor: pointer;
 }
 
-.btn.small {
+.btn.boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+  width: 100%;
+}
+
+.board {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--plate);
+  font-variant-numeric: tabular-nums;
+}
+
+.board th,
+.board td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.board th {
+  font-family: Rajdhani, Impact, sans-serif;
+  color: var(--dim);
+  letter-spacing: 0.06em;
+}
+
+.board tr.top td {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.board td.empty {
+  color: var(--dim);
+  text-align: center;
+}
+
+.small {
   font-size: 15px;
   padding: 7px 10px;
 }

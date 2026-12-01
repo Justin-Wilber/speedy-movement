@@ -50,7 +50,7 @@ objects once and pushes the same ones back on each visit.
   are what they are. Code reads them; no gameplay number is a literal in code.
 - **The city** is `public/city/solids.bin` (a magic number, a count, six float32 per box) and `public/city/city.json`
   (floors, ropes, pads, districts, spawns, signs). Fetched with progress when you first go there.
-- **The player's data** (settings, best times, the best run's ghost) is in `localStorage`, every access guarded: a private
+- **The player's data** (settings, best times, each course's top-ten leaderboard, the best run's ghost) is in `localStorage`, every access guarded: a private
   window or blocked storage runs on the defaults.
 
 ## Rendering

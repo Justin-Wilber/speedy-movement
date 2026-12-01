@@ -5,7 +5,7 @@
 ![three.js](https://img.shields.io/badge/three.js-r170-black)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-![The start screen](docs/images/menu.png)
+![Speedy Movement](docs/images/hero.jpg)
 
 **A first-person movement sandbox that runs in the browser.** Sprint, slide, mantle, climb walls, wall run, ride zip
 lines, superglide, and chain it all together across a training course, a movement lab, a time trial
@@ -16,6 +16,19 @@ It is built from scratch in TypeScript on three.js, with no game engine. The mov
 with every number in one config table, measured against published frame-by-frame data from Source-family movement and
 then tuned into its own faster profile, and it is covered by a headless test suite that drives the real controller at
 30, 60 and 144 frames a second.
+
+**At a glance**
+
+- **A complete movement kit:** sprint, slide, mantle, wall climb and wallbounce, wall run, double jump, tap-strafe,
+  superglide, zip lines, jump pads, and four abilities (DASH, GRAPPLE, LEAP, SLAM).
+- **Two timed courses with leaderboards:** guided Training and the THE RUN time trial, each with a top-ten leaderboard
+  of your fastest finishes, ranks from S to C, live splits against your best, and a ghost of your best run to race.
+- **A movement lab** of practice stations with a speed trap and a frame-by-frame superglide trainer, and **a 300 m city**
+  of 145,000 surfaces to free-roam.
+- **Engineering you can check:** strict TypeScript, no engine, frame-rate-exact physics, 58 automated tests and CI on
+  every push.
+
+> Want to see the full, enhanced version running without installing anything? Ask Justin W.
 
 > Built with AI pair programming (Claude Code) under my direction: I set the goals, the rules and the bar, reviewed
 > every change, and measured the results; the AI wrote most of the code to those specs. How that worked in practice,
@@ -80,7 +93,7 @@ the start screen and in the Esc menu, and are kept in your browser.
 
 ```bash
 npm run typecheck   # the TypeScript compiler in strict mode, no output means no errors
-npm test            # the headless test suite, every test should pass
+npm test            # the headless test suite: 58 tests, every one should pass
 npm run build       # a production build in dist/
 npm run preview     # serve that build at http://localhost:4173/
 ```
@@ -165,7 +178,7 @@ cooldown. Settings has a practice switch with no cooldowns.
 
 ### Training
 
-![Training](docs/images/training.png)
+![Training](docs/images/training.jpg)
 
 Nine rooms, each teaching one move, and each door opening only once you have done the move the room asks for: MOVE,
 JUMP, DOUBLE JUMP, MANTLE, WALL RUN, DASH, HIGH GROUND, CLIMB and SUPERGLIDE (with an optional bridge for anyone who
@@ -173,9 +186,12 @@ cannot time it yet). A marker shows where to go, a room you are stuck in tells y
 skips it. Every room's geometry was sized against the controller's measured reach so that the room's move passes it
 and the move before it does not, and the tests prove it.
 
+Training is timed. Finish every room without skipping one and your time goes onto the **Training leaderboard**, so the
+second run through is a race against the first.
+
 ### The Movement Lab
 
-![The Movement Lab](docs/images/lab-climbs.png)
+![The Movement Lab](docs/images/lab.jpg)
 
 A walled yard of stations, each a move to practise: a speed strip with distance marks and a speed trap, a slide ramp
 at the angle a slide gains speed on, superglide ledges, a tower with a rope up its face and a zip line down the yard, a roof pad, climb blocks of 2, 4 and 8 m, a long wall to wall run along, gap decks a storey up and a tall wall marked with the
@@ -183,16 +199,22 @@ wallbounce's window.
 
 ### THE RUN
 
-![THE RUN](docs/images/therun.png)
+![THE RUN](docs/images/therun.jpg)
 
 A time trial, nine rooms out and back: jump a low wall, slide a vent too low to stand in, climb a wall no jump tops,
 double jump a gap, wall run a pit, superglide a gap (or climb out of it the slow way), slalom the pillars, take the high
-ground, and sprint for the gold line. Splits per room against your best, S to C ranks, your best time kept in the
-browser, and a ghost of your best run to race.
+ground, and sprint for the gold line.
+
+Every run is timed to the hundredth with live splits per room against your best. The finish card gives your time, your
+rank (S to C) and where the run landed on the **leaderboard**: each course keeps its ten fastest finishes with the rank
+and date of each, and the Leaderboards page on the start screen lists them all. Your best run comes back as a ghost to
+race next time.
+
+![The leaderboards](docs/images/leaderboards.jpg)
 
 ### The City
 
-![The City](docs/images/city-overview.png)
+![The City](docs/images/city.jpg)
 
 A dense, vertical city about 300 m square: a 144 m central tower, decks and bridges round it, nine districts of roofs,
 stairs, fire escapes and alleys, 13 ropes and lifts and 49 jump pads. Free roam, drop into any district from the menu,
@@ -203,7 +225,7 @@ is the layout's collision: 145,029 boxes, exactly what you stand on, climb and r
 those boxes, a night graybox with a metre grid on every face and the top edge of every ledge lit in its district's
 colour, so every ledge a mantle or a wall run could take reads from across the street.
 
-![A street in the city](docs/images/city-street2.png)
+![A street in the city](docs/images/city-street.jpg)
 
 ## How it works
 
@@ -304,4 +326,4 @@ MIT, see [LICENSE](LICENSE). Fonts (Rajdhani, Inter) are loaded from Google Font
 ---
 
 **There is more.** This repository is the movement on its own. A private, enhanced version goes much further than
-movement. Ask Justin W about it.
+movement, and it runs in a browser with nothing to install. Ask Justin W for a look.

@@ -11,6 +11,8 @@ import { TUTORIAL, STEPS, DASH_STEP, DIVIDERS, EXIT, DASH_HAZARD, OUT } from "./
 import { THE_RUN } from "./therun";
 import { Ghost } from "../../game/ghost";
 import type { CourseHud, TutorialHud } from "../../ui/hud";
+import { recordTime, readBoard, type BoardEntry } from "./leaderboard";
+import { fmt } from "../../ui/hud";
 
 type CourseId = "training" | "therun";
 
@@ -34,6 +36,11 @@ export class Courses {
   private falls = 0;
   private skipFrom = -Infinity;
   private doneAt = -Infinity;
+  /** training's clock: from its first room to out of its last door; a skipped room keeps the time off the board */
+  private trainingFrom = -Infinity;
+  private skippedAny = false;
+  /** the last training finish, for its completion card */
+  private trainingResult: { time: number; place: number | null; of: number; counted: boolean } | null = null;
   private doors: Door[] = [];
   private exitDoor: Door | null = null;
   /** the key names, filled in by the page so the steps say the keys you have */
@@ -100,6 +107,8 @@ export class Courses {
     this.step = -1;
     this.falls = 0;
     this.doneAt = -Infinity;
+    this.skippedAny = false;
+    this.trainingResult = null;
     for (const d of this.doors) this.shut(d);
     if (this.exitDoor) this.shut(this.exitDoor);
   }
@@ -137,6 +146,7 @@ export class Courses {
   }
 
   private setStep(i: number, now: number): void {
+    if (i === 0) this.trainingFrom = now;
     this.step = i;
     this.stepSince = now;
     this.falls = 0;
@@ -165,7 +175,15 @@ export class Courses {
       if (here === "training") {
         this.active = here;
         if (this.step < 0) this.setStep(0, now);
-      } else if (this.active === "training" && here === null && this.step >= STEPS.length - 1) this.doneAt = now;
+      } else if (this.active === "training" && here === null && this.step >= STEPS.length - 1) {
+        this.doneAt = now;
+        // out of the last door: training's time onto its leaderboard, if every room was done and none skipped
+        const time = now - this.trainingFrom;
+        if (!this.skippedAny && Number.isFinite(time)) {
+          const { board, place } = recordTime("training", time, "-");
+          this.trainingResult = { time, place, of: board.length, counted: true };
+        } else this.trainingResult = { time, place: null, of: 0, counted: false };
+      }
       if (here !== "training") this.active = here;
       this.ghost.stop();
     }
@@ -205,7 +223,10 @@ export class Courses {
       // (a hold that never began is no skip: -Infinity away is always "long enough", and every room skipped itself)
       const skipped = Number.isFinite(this.skipFrom) && now - this.skipFrom >= cfg.skipHold;
       if (s.done(c) || skipped) {
-        if (skipped) this.skipTo(this.step + 1, p);
+        if (skipped) {
+          this.skippedAny = true;
+          this.skipTo(this.step + 1, p);
+        }
         this.setStep(this.step + 1, now);
       }
     }
@@ -236,13 +257,17 @@ export class Courses {
       time: r.startedAt !== null ? now - r.startedAt : null,
       splits: r.startedAt !== null ? r.splits : [],
       best: r.best,
-      finished: f ? { time: f.time, rank: f.rank, best: f.best, newBest: f.newBest, age: now - f.at } : null,
+      finished: f ? { time: f.time, rank: f.rank, best: f.best, newBest: f.newBest, place: f.place, of: f.of, age: now - f.at } : null,
     };
   }
 
   tutorialHud(now: number, p: Player): TutorialHud | null {
     const done = now - this.doneAt < 6;
-    if (done) return { step: STEPS.length, of: STEPS.length, title: "TRAINING COMPLETE", text: "Every move is yours. The lab's stations are all around you; the gates behind you lead back in, and to THE RUN.", marker: null, skip: 0, done: true };
+    if (done) {
+      const r = this.trainingResult;
+      const time = !r ? "" : r.counted ? `Your time: ${fmt(r.time)}, ${r.place !== null ? `#${r.place} of ${r.of} on the training leaderboard` : "off the top ten"}. ` : `Your time: ${fmt(r.time)} (a skipped room keeps it off the leaderboard). `;
+      return { step: STEPS.length, of: STEPS.length, title: "TRAINING COMPLETE", text: `${time}Every move is yours. The lab's stations are all around you; the gates behind you lead back in, and to THE RUN.`, marker: null, skip: 0, done: true };
+    }
     if (this.active !== "training" || this.step < 0 || this.step >= STEPS.length) return null;
     const s = STEPS[this.step];
     const stuck = (now - this.stepSince > cfg.stuckAfter || this.falls >= cfg.stuckFalls) && s.stuck;
@@ -268,3 +293,11 @@ export function buildCourses(group: THREE.Group): Courses {
 
 /** the start of training's way out, for the page's first-visit hint */
 export const TRAINING_GATE = { x: (OUT.x0 + OUT.x1) / 2, z: 9.5 };
+
+/** every course's leaderboard, for the menu's Leaderboards page */
+export function leaderboards(): Array<{ id: string; title: string; entries: BoardEntry[] }> {
+  return [
+    { id: "therun", title: "THE RUN", entries: readBoard("therun") },
+    { id: "training", title: "TRAINING", entries: readBoard("training") },
+  ];
+}

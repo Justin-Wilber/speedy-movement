@@ -2,6 +2,13 @@
 
 All notable changes. Versions follow semantic versioning.
 
+## 1.1.0 (2026-12-01)
+
+- Leaderboards: each course keeps its ten fastest finishes with their rank and date; the finish card says where a run
+  landed, and a Leaderboards page on the start screen and the pause menu lists them
+- Training is timed: a run through every room without a skip goes onto the Training leaderboard
+- README: captioned screenshots, an at-a-glance summary, the leaderboards
+
 ## 1.0.0 (2026-11-30)
 
 - Course proofs by simulation

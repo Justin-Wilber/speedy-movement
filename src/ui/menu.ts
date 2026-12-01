@@ -6,6 +6,8 @@
 import { type Settings, DEFAULTS } from "./settings";
 import { ABILITIES } from "../abilities/abilities";
 import { renderBinds } from "./binds";
+import { leaderboards } from "../world/course/courses";
+import { fmt } from "./hud";
 
 /** somewhere the menu can send you */
 export interface Place {
@@ -55,7 +57,7 @@ export class Menu {
   /** a refusal or a hint under the buttons (the browser would not give the mouse) */
   private hint: HTMLDivElement;
   private body: HTMLDivElement;
-  private where: "start" | "pause" | "settings" = "start";
+  private where: "start" | "pause" | "settings" | "boards" = "start";
   private tab = "mouse";
 
   constructor(
@@ -102,6 +104,7 @@ export class Menu {
       cards.append(c);
     }
     const row = el("div", { class: "row" });
+    row.append(button("LEADERBOARDS", () => this.showBoards()));
     row.append(button("SETTINGS", () => this.showSettings()));
     this.setBody(title, cards, row, el("p", { class: "small", text: "Esc opens this menu. Your settings are kept in this browser." }));
   }
@@ -119,9 +122,26 @@ export class Menu {
     }
     list.append(el("h3", { text: "GO TO" }));
     for (const p of this.places) list.append(button(p.name, () => this.hooks.go(p.id)));
+    list.append(button("LEADERBOARDS", () => this.showBoards()));
     list.append(button("SETTINGS", () => this.showSettings()));
     list.append(button("MAIN MENU", () => this.showStart()));
     this.setBody(el("div", { class: "title small" }, el("h1", { text: "PAUSED" })), list);
+  }
+
+  /** each course's ten fastest finishes in this browser, with the rank each earned and the day it was set */
+  showBoards(): void {
+    const back = this.where;
+    this.where = "boards";
+    const wrap = el("div", { class: "boards" });
+    for (const b of leaderboards()) {
+      const table = el("table", { class: "board" });
+      table.append(el("tr", {}, el("th", { text: "#" }), el("th", { text: "TIME" }), el("th", { text: "RANK" }), el("th", { text: "DATE" })));
+      if (!b.entries.length) table.append(el("tr", {}, el("td", { colspan: "4", class: "empty", text: "No finishes yet. Set the first time." })));
+      b.entries.forEach((e, i) => table.append(el("tr", i === 0 ? { class: "top" } : {}, el("td", { text: String(i + 1) }), el("td", { text: fmt(e.time) }), el("td", { text: e.rank }), el("td", { text: e.date }))));
+      wrap.append(el("div", { class: "board-col" }, el("h3", { text: b.title }), table));
+    }
+    const done = button("BACK", () => (back === "pause" ? this.showPause() : this.showStart()), "btn primary");
+    this.setBody(el("div", { class: "title small" }, el("h1", { text: "LEADERBOARDS" }), el("p", { text: "Your ten fastest finishes on each course, kept in this browser." })), wrap, el("div", { class: "row" }, done));
   }
 
   /** the settings, a tab at a time; every change is applied and saved at once */

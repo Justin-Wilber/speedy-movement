@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { WORLD_SOLIDS, solidFrom, type Solid } from "../../core/solids";
 import { PAL, boxMesh, emissive, gridded, stripeTexture, textPanel } from "../geo";
+import { recordTime } from "./leaderboard";
 
 /** a room: where it starts, its sign, and when you are in it */
 export interface Room {
@@ -175,7 +176,8 @@ export class CourseRun {
   private lastZ = 0;
   best: number | null;
   bestSplits: number[];
-  finished: { time: number; rank: string; best: number | null; newBest: boolean; at: number } | null = null;
+  /** the run just finished: its time, its rank, the best before it, and where it landed on the leaderboard (1-based, null off the top ten) */
+  finished: { time: number; rank: string; best: number | null; newBest: boolean; place: number | null; of: number; at: number } | null = null;
   /** a run just ended: its time and whether it beat the best (the ghost keeps it) */
   onFinish: ((time: number, newBest: boolean) => void) | null = null;
 
@@ -213,7 +215,9 @@ export class CourseRun {
         const time = now - this.startedAt;
         const newBest = this.best === null || time < this.best;
         const rank = (L.ranks ?? []).find(([, t]) => time <= t)?.[0] ?? "-";
-        this.finished = { time, rank, best: this.best, newBest, at: now };
+        // onto the course's leaderboard: its ten fastest finishes in this browser
+        const { board, place } = recordTime(L.id, time, rank);
+        this.finished = { time, rank, best: this.best, newBest, place, of: board.length, at: now };
         if (newBest) {
           this.best = time;
           this.bestSplits = this.splits.map((s) => s.time);

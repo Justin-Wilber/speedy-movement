@@ -52,7 +52,7 @@ export interface CourseHud {
   splits: Array<{ name: string; time: number; best: number | null }>;
   best: number | null;
   /** the run just finished: its time, rank and whether it beat the best */
-  finished: { time: number; rank: string; best: number | null; newBest: boolean; age: number } | null;
+  finished: { time: number; rank: string; best: number | null; newBest: boolean; place: number | null; of: number; age: number } | null;
 }
 
 export interface TutorialHud {
@@ -349,7 +349,9 @@ export class Hud {
     if (f && f.age < 8) {
       const w = 420 * u;
       const y0 = this.h * 0.3;
-      this.plate(cx - w / 2, y0, w, 150 * u, C.gold);
+      this.plate(cx - w / 2, y0, w, 178 * u, C.gold);
+      // where the time landed on the course's leaderboard (its ten fastest in this browser)
+      this.text(f.place !== null ? `LEADERBOARD #${f.place} OF ${f.of}` : "OFF THE TOP TEN", cx, y0 + 156 * u, 700, 18 * u, f.place === 1 ? C.gold : C.accent, "center");
       this.text("FINISHED", cx, y0 + 38 * u, 700, 26 * u, C.gold, "center");
       this.text(fmt(f.time), cx, y0 + 88 * u, 700, 50 * u, C.text, "center");
       this.text(`RANK ${f.rank}${f.newBest ? "  ·  NEW BEST" : f.best !== null ? `  ·  BEST ${fmt(f.best)}` : ""}`, cx, y0 + 124 * u, 700, 20 * u, f.newBest ? C.good : C.dim, "center");
