@@ -7,9 +7,8 @@
 
 ![Speedy Movement](docs/images/hero.jpg)
 
-**A first-person movement sandbox that runs in the browser.** Sprint, slide, mantle, climb walls, wall run, ride zip
-lines, superglide, and chain it all together across a training course, a movement lab, a time trial
-and a 300-metre neon city.
+**A first-person movement sandbox that runs in the browser.** Learn the moves in Training, race THE RUN, and
+free-roam a 300-metre neon city.
 There is nothing to fight and nothing to collect: the movement is the game.
 
 It is built from scratch in TypeScript on three.js, with no game engine. The movement model is a physics controller
@@ -30,8 +29,8 @@ then tuned into its own faster profile, and it is covered by a headless test sui
 
 > Want to see the full, enhanced version running without installing anything? Ask Justin W.
 
-> Built with AI pair programming (Claude Code) under my direction: I set the goals, the rules and the bar, reviewed
-> every change, and measured the results; the AI wrote most of the code to those specs. How that worked in practice,
+> Claude Code wrote all of the code, under my direction: I set the goals, the rules and the bar, reviewed every
+> change, and measured the results. How that worked in practice,
 > and the guardrails that kept it honest, is in [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
 
 ---

@@ -2,7 +2,7 @@
 
 I built Speedy Movement with an AI coding agent (Claude Code) as a pair programmer, working from a terminal in the
 repository. I did the product and engineering direction (what to build, in what order, to what bar, and whether a
-result was good enough), and the agent did most of the typing. This page is how that worked, because the interesting
+result was good enough), and the agent wrote all of the code. This page is how that worked, because the interesting
 part is not that an AI wrote code but what it took to make the code trustworthy.
 
 ## The loop
