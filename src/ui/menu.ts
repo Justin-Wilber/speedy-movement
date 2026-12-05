@@ -31,6 +31,8 @@ export interface MenuHooks {
   district(id: string): void;
   /** restart the course or training you are in */
   restart(): void;
+  /** the career stats, as rows of a name and a value */
+  stats(): Array<[string, string]>;
 }
 
 /** a DOM element, its attributes and its children, in one call */
@@ -57,7 +59,7 @@ export class Menu {
   /** a refusal or a hint under the buttons (the browser would not give the mouse) */
   private hint: HTMLDivElement;
   private body: HTMLDivElement;
-  private where: "start" | "pause" | "settings" | "boards" = "start";
+  private where: "start" | "pause" | "settings" | "boards" | "stats" = "start";
   private tab = "mouse";
 
   constructor(
@@ -95,6 +97,7 @@ export class Menu {
   /** the start screen: the title, and a card for each place */
   showStart(): void {
     this.where = "start";
+    this.returnTo = "start";
     const title = el("div", { class: "title" }, el("h1", { text: "SPEEDY MOVEMENT" }), el("p", { text: "A first-person movement sandbox. Sprint, slide, climb, wall run and glide." }));
     const cards = el("div", { class: "cards" });
     for (const p of this.places.filter((x) => x.card)) {
@@ -105,6 +108,7 @@ export class Menu {
     }
     const row = el("div", { class: "row" });
     row.append(button("LEADERBOARDS", () => this.showBoards()));
+    row.append(button("STATS", () => this.showStats()));
     row.append(button("SETTINGS", () => this.showSettings()));
     this.setBody(title, cards, row, el("p", { class: "small", text: "Esc opens this menu. Your settings are kept in this browser." }));
   }
@@ -112,6 +116,8 @@ export class Menu {
   /** Esc in play: resume, and the ways out */
   showPause(inCourse = false): void {
     this.where = "pause";
+    this.returnTo = "pause";
+    this.pauseInCourse = inCourse;
     const list = el("div", { class: "col" }, button("RESUME", () => this.hooks.play(), "btn primary"));
     if (inCourse) list.append(button("RESTART", () => this.hooks.restart()));
     const d = this.hooks.districts();
@@ -123,14 +129,26 @@ export class Menu {
     list.append(el("h3", { text: "GO TO" }));
     for (const p of this.places) list.append(button(p.name, () => this.hooks.go(p.id)));
     list.append(button("LEADERBOARDS", () => this.showBoards()));
+    list.append(button("STATS", () => this.showStats()));
     list.append(button("SETTINGS", () => this.showSettings()));
     list.append(button("MAIN MENU", () => this.showStart()));
     this.setBody(el("div", { class: "title small" }, el("h1", { text: "PAUSED" })), list);
   }
 
+  /**
+   * Back from Settings, Leaderboards or Stats: to the screen they were opened from, the pause menu with its RESTART if
+   * it had one. Kept in fields, set only by the start and pause screens: worked out from where the menu was, a click on
+   * a settings tab (which shows Settings again) made Back go to the start screen, and Back to the pause menu lost RESTART.
+   */
+  private returnTo: "start" | "pause" = "start";
+  private pauseInCourse = false;
+  private back(): void {
+    if (this.returnTo === "pause") this.showPause(this.pauseInCourse);
+    else this.showStart();
+  }
+
   /** each course's ten fastest finishes in this browser, with the rank each earned and the day it was set */
   showBoards(): void {
-    const back = this.where;
     this.where = "boards";
     const wrap = el("div", { class: "boards" });
     for (const b of leaderboards()) {
@@ -140,13 +158,23 @@ export class Menu {
       b.entries.forEach((e, i) => table.append(el("tr", i === 0 ? { class: "top" } : {}, el("td", { text: String(i + 1) }), el("td", { text: fmt(e.time) }), el("td", { text: e.rank }), el("td", { text: e.date }))));
       wrap.append(el("div", { class: "board-col" }, el("h3", { text: b.title }), table));
     }
-    const done = button("BACK", () => (back === "pause" ? this.showPause() : this.showStart()), "btn primary");
+    const done = button("BACK", () => this.back(), "btn primary");
     this.setBody(el("div", { class: "title small" }, el("h1", { text: "LEADERBOARDS" }), el("p", { text: "Your ten fastest finishes on each course, kept in this browser." })), wrap, el("div", { class: "row" }, done));
+  }
+
+  /** career stats: distance, time, top speed and every move landed, across every visit in this browser */
+  showStats(): void {
+    this.where = "stats";
+    const table = el("table", { class: "board" });
+    const rows = this.hooks.stats();
+    rows.forEach(([name, value], i) => table.append(el("tr", i === 4 ? { class: "split" } : {}, el("td", { text: name }), el("td", { text: value }))));
+    if (rows.length <= 4) table.append(el("tr", {}, el("td", { colspan: "2", class: "empty", text: "Land a superglide, a wallbounce or a wall run and it is counted here." })));
+    const done = button("BACK", () => this.back(), "btn primary");
+    this.setBody(el("div", { class: "title small" }, el("h1", { text: "STATS" }), el("p", { text: "Everything you have done, across every visit in this browser." })), el("div", { class: "boards" }, table), el("div", { class: "row" }, done));
   }
 
   /** the settings, a tab at a time; every change is applied and saved at once */
   showSettings(): void {
-    const back = this.where === "settings" ? "start" : this.where;
     this.where = "settings";
     const s = this.settings;
     const tabs: Array<[string, string]> = [
@@ -165,7 +193,9 @@ export class Menu {
       const input = el("input", { type: "number", min: String(min), max: String(max), step: String(step) });
       input.value = String(get());
       input.addEventListener("change", () => {
-        const v = Math.max(min, Math.min(max, Number(input.value) || get()));
+        // (0 is a value: "|| get()" put a typed 0, a muted volume or no deadzone, back to what it was)
+        const n = Number(input.value);
+        const v = input.value.trim() !== "" && Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : get();
         input.value = String(v);
         set(v);
         changed();
@@ -251,12 +281,16 @@ export class Menu {
     }
     const reset = button("RESET THIS PAGE", () => {
       const d = structuredClone(DEFAULTS);
-      if (this.tab === "mouse") Object.assign(s, { cm360: d.cm360, dpi: d.dpi, invertY: d.invertY, fov: d.fov });
-      else if (this.tab === "video") Object.assign(s, { renderScale: d.renderScale, shadows: d.shadows, showFps: d.showFps });
+      if (this.tab === "mouse") Object.assign(s, { cm360: d.cm360, dpi: d.dpi, invertY: d.invertY, fov: d.fov, cameraMotion: d.cameraMotion });
+      else if (this.tab === "movement") Object.assign(s, { sprintMode: d.sprintMode, mantleBoost: d.mantleBoost, ability: d.ability, freeAbilities: d.freeAbilities });
+      else if (this.tab === "video") Object.assign(s, { renderScale: d.renderScale, shadows: d.shadows, bloom: d.bloom, showFps: d.showFps });
+      else if (this.tab === "controls") s.binds = {};
+      else if (this.tab === "pad") s.pad = d.pad;
+      else if (this.tab === "audio") s.volume = d.volume;
       changed();
       this.showSettings();
     });
-    const done = button("BACK", () => (back === "pause" ? this.showPause() : this.showStart()), "btn primary");
+    const done = button("BACK", () => this.back(), "btn primary");
     this.setBody(el("div", { class: "title small" }, el("h1", { text: "SETTINGS" })), bar, page, el("div", { class: "row" }, reset, done));
     this.where = "settings";
   }
@@ -284,7 +318,7 @@ export class Menu {
     if (up || down) list[this.focusIndex].focus();
     if (press) (document.activeElement as HTMLElement | null)?.click();
     if (back) {
-      if (this.where === "settings") this.showStart();
+      if (this.where === "settings" || this.where === "boards" || this.where === "stats") this.back();
       else if (this.where === "pause") this.hooks.play();
     }
   }

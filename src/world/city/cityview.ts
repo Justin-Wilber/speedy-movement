@@ -14,6 +14,7 @@ import { MOVE } from "../../core/movement";
 import { addGrid, emissive, PAL } from "../geo";
 import { neonText } from "../geo";
 import type { Region } from "../region";
+import { Rush } from "./rush";
 import type { Spawn } from "../region";
 import { solidsIn } from "../../core/solidgrid";
 
@@ -21,6 +22,8 @@ export { loadCity };
 
 export interface CityRegion extends Region {
   districts: CityMeta["districts"];
+  /** CITY RUSH, the checkpoint race over its roofs */
+  rush: Rush;
   /** the named place or district at (x, z), or null out between them */
   placeAt(x: number, z: number): string | null;
   /** a spot to drop into a district: one of its spawns, on whatever is highest there */
@@ -217,6 +220,7 @@ export function buildCityRegion(d: CityData): CityRegion {
     pads: meta.pads,
     fallY: -30,
     districts: meta.districts,
+    rush: new Rush(group),
     mount() {
       for (let i = 0; i < solids.length; i++) WORLD_SOLIDS.push(solids[i]);
       for (const f of meta.floors) FLOORS.push(f);

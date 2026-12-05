@@ -35,10 +35,12 @@ export function renderBinds(page: HTMLElement, binds: Record<string, string[]>, 
         window.removeEventListener("keydown", onKey, true);
         window.removeEventListener("mousedown", onMouse, true);
         window.removeEventListener("wheel", onWheel, true);
+        // (the action's keys as they are now: the ones the tab was drawn with went stale after a first rebind)
+        const now = binds[a] ?? [...DEFAULT_BINDS[a]];
         if (code === "Backspace") binds[a] = [];
-        else if (code && code !== "Escape") binds[a] = [code, ...keys.filter((k) => k !== code)].slice(0, 2);
+        else if (code && code !== "Escape") binds[a] = [code, ...now.filter((k) => k !== code)].slice(0, 2);
         changed();
-        btn.textContent = (binds[a] ?? keys).map(bindName).join(" / ") || "unbound";
+        btn.textContent = (binds[a] ?? now).map(bindName).join(" / ") || "unbound";
       };
       const onKey = (ev: KeyboardEvent) => {
         ev.preventDefault();

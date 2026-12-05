@@ -243,6 +243,11 @@ export function buildLab(): Lab {
   // the speed trap
   let trapIn: number | null = null;
   let lastZ = Infinity;
+  // what the lab put into the world, kept so a later visit puts the same boxes, ropes and ladders back (mount)
+  const solids = WORLD_SOLIDS.slice();
+  const ropes = ZIPLINES.slice();
+  const ladders = LADDERS.slice();
+  let built = true;
   const region: Lab = {
     id: "lab",
     name: "THE MOVEMENT LAB",
@@ -269,6 +274,16 @@ export function buildLab(): Lab {
       }
       if (!inLane) trapIn = null;
       lastZ = z;
+    },
+    mount() {
+      // (on the first visit they are in already: building the lab put them there)
+      if (built) {
+        built = false;
+        return;
+      }
+      WORLD_SOLIDS.push(...solids);
+      ZIPLINES.push(...ropes);
+      LADDERS.push(...ladders);
     },
     dispose() {
       group.removeFromParent();

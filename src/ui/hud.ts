@@ -53,6 +53,10 @@ export interface CourseHud {
   best: number | null;
   /** the run just finished: its time, rank and whether it beat the best */
   finished: { time: number; rank: string; best: number | null; newBest: boolean; place: number | null; of: number; age: number } | null;
+  /** what to do before the clock starts (each course says it its own way) */
+  hint?: string;
+  /** where to go next, drawn as a marker (CITY RUSH's next gate) */
+  marker?: THREE.Vector3 | null;
 }
 
 export interface TutorialHud {
@@ -325,7 +329,10 @@ export class Hud {
     const p = s.place;
     if (!p || p.age > 3.5) return;
     this.ctx.globalAlpha = Math.min(1, p.age / 0.3, (3.5 - p.age) / 0.8);
-    this.text(p.name, this.w / 2, 120 * this.u, 700, 44 * this.u, C.accent, "center");
+    // under a course's clock and splits when one is on: drawn at its usual height, the name sat on the splits
+    const splits = s.course ? Math.min(4, s.course.splits.length) : 0;
+    const y = s.course ? (150 + splits * 22) * this.u : 120 * this.u;
+    this.text(p.name, this.w / 2, y, 700, (s.course ? 30 : 44) * this.u, C.accent, "center");
     this.ctx.globalAlpha = 1;
   }
 
@@ -337,7 +344,11 @@ export class Hud {
     const cx = this.w / 2;
     this.text(k.title, cx, 44 * u, 700, 22 * u, C.accent, "center");
     if (k.time !== null) this.text(fmt(k.time), cx, 86 * u, 700, 44 * u, C.text, "center");
-    else this.text(k.best !== null ? `BEST ${fmt(k.best)}  ·  CROSS THE GREEN LINE` : "CROSS THE GREEN LINE TO START", cx, 80 * u, 600, 20 * u, C.dim, "center");
+    else {
+      const hint = k.hint ?? "CROSS THE GREEN LINE TO START";
+      this.text(k.best !== null ? `BEST ${fmt(k.best)}  ·  ${hint}` : hint, cx, 80 * u, 600, 20 * u, C.dim, "center");
+    }
+    if (k.marker && !(k.finished && k.finished.age < 8)) this.drawMarker(s, k.marker, "NEXT GATE", 120 * u);
     let y = 120 * u;
     for (const sp of k.splits.slice(-4)) {
       const diff = sp.best !== null ? sp.time - sp.best : null;
@@ -356,6 +367,35 @@ export class Hud {
       this.text(fmt(f.time), cx, y0 + 88 * u, 700, 50 * u, C.text, "center");
       this.text(`RANK ${f.rank}${f.newBest ? "  ·  NEW BEST" : f.best !== null ? `  ·  BEST ${fmt(f.best)}` : ""}`, cx, y0 + 124 * u, 700, 20 * u, f.newBest ? C.good : C.dim, "center");
     }
+  }
+
+  /**
+   * A marker toward a place in the world: a diamond where it is on screen, or held to the screen's edge toward it when it
+   * is off to the side or behind, so where to go is never a guess. `top` keeps it below a panel at the top.
+   */
+  private drawMarker(s: HudState, at: THREE.Vector3, label: string, top: number): void {
+    const c = this.ctx;
+    const u = this.u;
+    const v = at.clone().project(s.camera);
+    const pad = 70 * u;
+    let x = (v.x * 0.5 + 0.5) * this.w;
+    let y = (-v.y * 0.5 + 0.5) * this.h;
+    if (v.z > 1) {
+      x = this.w - x;
+      y = this.h - pad;
+    }
+    x = Math.max(pad, Math.min(this.w - pad, x));
+    y = Math.max(pad + top, Math.min(this.h - pad, y));
+    c.strokeStyle = C.gold;
+    c.lineWidth = 4 * u;
+    c.beginPath();
+    c.moveTo(x, y - 22 * u);
+    c.lineTo(x + 16 * u, y);
+    c.lineTo(x, y + 22 * u);
+    c.lineTo(x - 16 * u, y);
+    c.closePath();
+    c.stroke();
+    this.text(label, x, y + 44 * u, 700, 18 * u, C.gold, "center");
   }
 
   /** a training step: the room, what to do, the skip bar, and a marker toward where to go */
@@ -390,34 +430,15 @@ export class Hud {
       c.fillStyle = C.gold;
       c.fillRect(cx - 100 * u, y0 + h + 8 * u, 200 * u * t.skip, 6 * u);
     }
-    if (t.marker) {
-      const v = t.marker.clone().project(s.camera);
-      const pad = 70 * u;
-      let x = (v.x * 0.5 + 0.5) * this.w;
-      let y = (-v.y * 0.5 + 0.5) * this.h;
-      if (v.z > 1) {
-        x = this.w - x;
-        y = this.h - pad;
-      }
-      x = Math.max(pad, Math.min(this.w - pad, x));
-      y = Math.max(pad + h, Math.min(this.h - pad, y));
-      c.strokeStyle = C.gold;
-      c.lineWidth = 4 * u;
-      c.beginPath();
-      c.moveTo(x, y - 22 * u);
-      c.lineTo(x + 16 * u, y);
-      c.lineTo(x, y + 22 * u);
-      c.lineTo(x - 16 * u, y);
-      c.closePath();
-      c.stroke();
-      this.text("GO HERE", x, y + 44 * u, 700, 18 * u, C.gold, "center");
-    }
+    if (t.marker) this.drawMarker(s, t.marker, "GO HERE", h);
   }
 }
 
 /** seconds as m:ss.cc */
 export function fmt(t: number): string {
-  const m = Math.floor(t / 60);
-  const sec = t - m * 60;
+  // rounded to the hundredth first, then split: flooring the minutes and rounding the seconds showed 59.996 s as 0:60.00
+  const cs = Math.round(t * 100);
+  const m = Math.floor(cs / 6000);
+  const sec = (cs - m * 6000) / 100;
   return `${m}:${sec.toFixed(2).padStart(5, "0")}`;
 }

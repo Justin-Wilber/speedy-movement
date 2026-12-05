@@ -156,6 +156,13 @@ export class Audio {
     this.whir!.osc.frequency.setTargetAtTime(70 + p.speed * 9, t, 0.1);
   }
 
+  /** paused: the loops (wind, slide, rope) fall silent, or the last frame's slide would hiss on behind the menu */
+  pause(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const loop of [this.wind, this.slide, this.whir]) loop?.gain.gain.setTargetAtTime(0, t, 0.05);
+  }
+
   /** a piece of tech the controller named: a jump's push, a superglide's chime, a miss's buzz */
   tech(name: string, good: boolean): void {
     if (!this.ctx) return;

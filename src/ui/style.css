@@ -211,6 +211,10 @@ h3 {
   font-weight: 600;
 }
 
+.board tr.split td {
+  border-top: 2px solid var(--accent);
+}
+
 .board td.empty {
   color: var(--dim);
   text-align: center;

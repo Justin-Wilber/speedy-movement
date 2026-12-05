@@ -39,6 +39,8 @@ export class Courses {
   /** training's clock: from its first room to out of its last door; a skipped room keeps the time off the board */
   private trainingFrom = -Infinity;
   private skippedAny = false;
+  /** this run's time is on the board already: walking out through the exit again must not record it again, slower */
+  private recorded = false;
   /** the last training finish, for its completion card */
   private trainingResult: { time: number; place: number | null; of: number; counted: boolean } | null = null;
   private doors: Door[] = [];
@@ -108,6 +110,7 @@ export class Courses {
     this.falls = 0;
     this.doneAt = -Infinity;
     this.skippedAny = false;
+    this.recorded = false;
     this.trainingResult = null;
     for (const d of this.doors) this.shut(d);
     if (this.exitDoor) this.shut(this.exitDoor);
@@ -175,7 +178,8 @@ export class Courses {
       if (here === "training") {
         this.active = here;
         if (this.step < 0) this.setStep(0, now);
-      } else if (this.active === "training" && here === null && this.step >= STEPS.length - 1) {
+      } else if (this.active === "training" && here === null && this.step >= STEPS.length - 1 && !this.recorded) {
+        this.recorded = true;
         this.doneAt = now;
         // out of the last door: training's time onto its leaderboard, if every room was done and none skipped
         const time = now - this.trainingFrom;
@@ -184,6 +188,8 @@ export class Courses {
           this.trainingResult = { time, place, of: board.length, counted: true };
         } else this.trainingResult = { time, place: null, of: 0, counted: false };
       }
+      // out of THE RUN mid-run: its clock stops (left running, it showed on the HUD on the way back in)
+      if (this.active === "therun" && here !== "therun") this.run.reset();
       if (here !== "training") this.active = here;
       this.ghost.stop();
     }
@@ -200,6 +206,7 @@ export class Courses {
     for (const [i, hz] of L.hazards.entries()) {
       if (this.inHazard(hz, L, p)) {
         p.teleport(hz.respawn.x + L.x, hz.respawn.y, hz.respawn.z, hz.yaw ?? 180);
+        this.onTeleport?.();
         if (this.active === "training") {
           this.falls++;
           if (i === DASH_HAZARD) this.onDashFall?.();
@@ -230,6 +237,17 @@ export class Courses {
         this.setStep(this.step + 1, now);
       }
     }
+  }
+
+  /** a teleport the courses made (a pit's respawn): the page ends anything an ability had in flight */
+  onTeleport: (() => void) | null = null;
+
+  /** everything back to how it was built, for a return to the lab: no course on, training's doors shut, THE RUN's clock stopped */
+  reset(): void {
+    this.active = null;
+    this.resetTraining();
+    this.run.reset();
+    this.ghost.stop();
   }
 
   /** a fall in DASH's pit: the page gives the dash straight back */
@@ -299,5 +317,6 @@ export function leaderboards(): Array<{ id: string; title: string; entries: Boar
   return [
     { id: "therun", title: "THE RUN", entries: readBoard("therun") },
     { id: "training", title: "TRAINING", entries: readBoard("training") },
+    { id: "rush", title: "CITY RUSH", entries: readBoard("rush") },
   ];
 }

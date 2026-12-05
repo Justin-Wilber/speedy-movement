@@ -24,6 +24,7 @@ import { AbilityFx } from "./abilityfx";
 import { loadCity, buildCityRegion, type CityRegion } from "../world/city/cityview";
 import type { Courses } from "../world/course/courses";
 import { Audio } from "../audio/audio";
+import { Stats, statRows } from "./stats";
 import { padLabel } from "../input/gamepad";
 import { setBinds } from "../input/input";
 
@@ -62,6 +63,8 @@ export class Game {
   private placeAt = -Infinity;
   private courses: Courses | null = null;
   private audio = new Audio();
+  /** career stats across visits, on the menu's Stats page */
+  private stats = new Stats();
 
   constructor(canvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement | null, ui: HTMLElement | null) {
     this.renderer = new Renderer(canvas, this.scene, this.camera);
@@ -75,6 +78,7 @@ export class Game {
       if (this.tech.length > 24) this.tech.shift();
       this.trainer.onTech(name, detail);
       this.audio.tech(name, good);
+      this.stats.onTech(name, good);
     };
     this.runtime = new AbilityRuntime(this.player, this.abilities);
     this.abilityFx = new AbilityFx(this.scene);
@@ -89,6 +93,7 @@ export class Game {
         districts: () => (this.region?.id === "city" && this.city ? this.city.districts.map((d) => ({ id: d.id, name: d.name })) : []),
         district: (id) => this.dropInto(id),
         restart: () => this.restart(),
+        stats: () => statRows(this.stats.data),
       },
       this.settings,
     );
@@ -113,6 +118,7 @@ export class Game {
     out.push({ id: "training", name: "TRAINING", blurb: "Every move, a room at a time. Each door opens when you do its move.", card: true, accent: "#7ddc8a" });
     out.push({ id: "lab", name: "MOVEMENT LAB", blurb: "A yard of stations: climb blocks, a wall run, gaps, a slide ramp, ropes and a speed trap.", card: true, accent: "#2ee6ff" });
     out.push({ id: "therun", name: "THE RUN", blurb: "Nine rooms out and back against the clock, with splits, ranks and your best run's ghost.", card: true, accent: "#ffb020" });
+    out.push({ id: "rush", name: "CITY RUSH", blurb: "A checkpoint race over the city's roofs: six gates, each a jump pad's landing. Chain the pads and beat your ghost.", card: true, accent: "#ffb020" });
     out.push({ id: "city", name: "THE CITY", blurb: "Free roam a 300 m city of roofs, ropes and jump pads. Nine districts to drop into.", card: true, accent: "#ff4fd8" });
     return out;
   }
@@ -150,15 +156,25 @@ export class Game {
     this.respawn();
   }
 
-  /** the lab: built afresh each time it is entered (a few hundred boxes, a few milliseconds) */
+  /** the lab: built on the first visit and kept */
   private enterLab(): void {
     if (this.lab && this.region === this.lab) return;
     this.leave();
-    this.lab = buildLab();
-    this.courses = this.lab.courses;
-    this.courses.keyName = (a) => this.keyName(a as Action);
-    this.courses.onDashFall = () => this.abilities.reset();
+    // Built once and kept, its boxes pushed back on each visit as the city's are. Rebuilt on every return it leaked a
+    // 4096 x 4096 shadow map and every sign's canvas texture per trip, a few trips from losing the GPU context.
+    if (!this.lab) {
+      this.lab = buildLab();
+      this.courses = this.lab.courses;
+      this.courses.keyName = (a) => this.keyName(a as Action);
+      this.courses.onDashFall = () => this.abilities.reset();
+      // a pit's respawn ends whatever an ability had in flight, as R does
+      this.courses.onTeleport = () => this.runtime.cancel();
+      this.enter(this.lab);
+      return;
+    }
     this.enter(this.lab);
+    // (after enter: its boxes are back in by then, so a shut door is not pushed in twice)
+    this.courses?.reset();
   }
 
   /** back to the place's spawn (or the course's start), standing still */
@@ -171,18 +187,37 @@ export class Game {
 
   /** where the menu sends you */
   go(id: string): void {
-    void id;
-    if (id === "city") {
-      void this.enterCity();
+    // every choice is numbered: a slow city download that finishes after another choice was made must not pull you
+    // out of it into the city
+    const ask = ++this.goAsk;
+    if (id === "city" || id === "rush") {
+      void this.enterCity(ask).then(() => {
+        if (ask !== this.goAsk || this.region !== this.city) return;
+        if (id === "rush") this.city!.rush.start(this.player);
+        else this.city!.rush.stop();
+      });
       return;
     }
+    this.city?.rush.stop();
+    const wasLab = this.region !== null && this.region === this.lab;
     this.enterLab();
     if (id === "training" || id === "therun") this.courses!.start(id, this.player, this.now);
+    // the lab chosen from inside a course: out of the course and back to the lab's spawn (the lab was already the
+    // region, so entering it did nothing and the menu only resumed the run)
+    else if (wasLab) {
+      this.courses?.stop();
+      this.respawn();
+    }
+    // a course starts as R starts it: nothing in flight, every cooldown ready
+    this.runtime.cancel();
+    this.abilities.reset();
     void this.input.lock();
   }
+  /** the number of the latest choice made in the menu */
+  private goAsk = 0;
 
   /** the city: its data fetched once (with a loading line), its region built once and kept */
-  private async enterCity(): Promise<void> {
+  private async enterCity(ask = this.goAsk): Promise<void> {
     if (!this.city) {
       const bar = this.loadingBar();
       this.cityLoading ??= loadCity((share) => bar.set(share)).then((d) => buildCityRegion(d));
@@ -195,6 +230,8 @@ export class Game {
         return;
       }
       bar.done();
+      // another place was chosen while the city downloaded: stay there (the city is kept for next time)
+      if (ask !== this.goAsk) return;
     }
     this.courses?.stop();
     this.leave();
@@ -223,6 +260,8 @@ export class Game {
   private dropInto(id: string): void {
     const c = this.city;
     if (!c || this.region !== c) return;
+    // (a drop mid-race would skip its gates: it ends the race)
+    c.rush.stop();
     const at = c.spawnIn(id);
     this.player.teleport(at.x, at.y, at.z, at.yaw);
     this.runtime.cancel();
@@ -230,12 +269,13 @@ export class Game {
   }
 
   inCourse(): boolean {
-    return !!this.courses?.active;
+    return !!this.courses?.active || !!(this.region === this.city && this.city?.rush.active);
   }
 
   /** the course you are in, from its start; or the place's spawn */
   private restart(): void {
-    if (this.courses?.active) this.courses.restart(this.player, this.now);
+    if (this.region === this.city && this.city?.rush.active) this.city.rush.start(this.player);
+    else if (this.courses?.active) this.courses.restart(this.player, this.now);
     else this.respawn();
     this.runtime.cancel();
     this.abilities.reset();
@@ -287,7 +327,6 @@ export class Game {
     const dt = Math.min(0.1, Math.max(0, (t - this.lastFrame) / 1000));
     this.lastFrame = t;
     if (dt <= 0) return;
-    this.now += dt;
     this.fpsAvg += (1 / dt - this.fpsAvg) * 0.05;
     const input = this.input;
     input.pad.poll();
@@ -306,17 +345,35 @@ export class Game {
       const pl = input.pad.lookDelta(dt);
       if (pl.yawLeft || pl.pitchUp) this.player.addAngles(pl.pitchUp, pl.yawLeft);
     } else input.consumeMouse();
+    // Paused (the menu is up, the mouse given back): the world stops. The game clock only runs in play, so a course's
+    // timer, an ability's cooldown and a ghost all stand still behind the menu; a run timed with the menu open counted
+    // every second spent in Settings.
+    if (!playing) {
+      this.audio.pause();
+      this.sky.follow(this.camera);
+      this.hud.draw(this.hudState());
+      this.renderer.render();
+      input.endFrame();
+      return;
+    }
+    this.now += dt;
     const moveIn: MoveInput = playing ? input : NO_INPUT;
 
     // ----- the body -----
     this.player.update(dt, this.now, moveIn);
+    if (playing) this.stats.tick(dt, this.player.speed, this.player.onGround);
     if (this.region && stepPads(this.region.pads, this.padState, this.player, this.now)) {
       this.audio.pad();
     }
+    // Training lends you DASH from its DASH room on, and holds the ability back before it. Set every frame, not only on
+    // a press: set on a press, the HUD showed the wrong ability and DASH stayed equipped after training was over.
+    const forced = this.region === this.lab ? (this.courses?.forcedAbility() ?? null) : null;
+    const want = forced === "dash" ? "dash" : this.settings.ability;
+    if (want !== this.abilities.equipped) {
+      this.abilities.equipped = want;
+      this.abilities.reset();
+    }
     if (playing && input.pressedNow("ability")) {
-      // training lends you DASH from its DASH room on, and holds the ability back before it
-      const forced = this.region === this.lab ? (this.courses?.forcedAbility() ?? null) : null;
-      this.abilities.equipped = forced === "dash" ? "dash" : this.settings.ability;
       if (forced === "locked") this.say("YOUR ABILITY COMES ON IN THE DASH ROOM");
       else {
         const eye = this.player.eyePosition().clone();
@@ -328,9 +385,11 @@ export class Game {
     this.abilityFx.update(this.now, this.player, this.runtime);
     this.region?.update?.(this.now, dt, this.player);
     if (this.region === this.lab) this.courses?.update(this.now, dt, this.player, moveIn);
-    // out of the world: back to the start
+    if (this.region === this.city) this.city?.rush.update(this.now, this.player);
+    // out of the world: back to the start (or, in CITY RUSH, to the last gate taken)
     if (this.region && this.player.pos.y < this.region.fallY) {
-      if (this.courses?.active) this.courses.restart(this.player, this.now);
+      if (this.region === this.city && this.city?.rush.active) this.city.rush.respawn(this.player);
+      else if (this.courses?.active) this.courses.restart(this.player, this.now);
       else this.respawn();
     }
     if (playing && input.pressedNow("restart")) this.restart();
@@ -387,7 +446,7 @@ export class Game {
       wall: this.feel.wallLean,
       ability: { name: abilityDef(this.abilities.equipped)?.name ?? "", key: this.keyName("ability"), left: this.abilities.left(this.now), fraction: this.abilities.fraction(this.now) },
       place: this.placeName && this.region === this.city ? { name: this.placeName, age: this.now - this.placeAt } : null,
-      course: this.region === this.lab ? (this.courses?.hud(this.now) ?? null) : null,
+      course: this.region === this.lab ? (this.courses?.hud(this.now) ?? null) : this.region === this.city ? (this.city?.rush.hud(this.now) ?? null) : null,
       tutorial: this.region === this.lab ? (this.courses?.tutorialHud(this.now, this.player) ?? null) : null,
       camera: this.camera,
     };
