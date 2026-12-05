@@ -94,10 +94,19 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | --- | --- | --- |
 | M52 | 2026-12-01 | Leaderboards: top ten per course, timed Training, finish card placing, Leaderboards page |
 
+## v1.2.0 (2026-12-05)
+
+| # | Date | Milestone |
+| --- | --- | --- |
+| M53 | 2026-12-05 | CITY RUSH: a pad-measured checkpoint race round the city, with its route test |
+| M54 | 2026-12-05 | Career stats and the Stats page |
+| M55 | 2026-12-05 | Bug hunt: thirteen fixes across the menu, the courses, the lab's lifetime and the pause |
+
 ## Next
 
 - A replay viewer for the ghost: scrub your best run and watch it from a free camera.
 - Per-room best splits for training, and a medal per room.
 - Leaderboards shared between players, behind an optional sign-in.
-- A third course built round the city's ropes and pads.
+- More CITY RUSH routes: one per district, generated the same way, using the ropes as well as the pads.
+- Medals per gate and per room, and a stats page that shows your best runs over time.
 - Touch controls for tablets.

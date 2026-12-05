@@ -7,8 +7,8 @@
 
 ![Speedy Movement](docs/images/hero.jpg)
 
-**A first-person movement sandbox that runs in the browser.** Learn the moves in Training, race THE RUN, and
-free-roam a 300-metre neon city.
+**A first-person movement sandbox that runs in the browser.** Learn the moves in Training, race THE RUN, chase
+checkpoints over the roofs in CITY RUSH, and free-roam a 300-metre neon city.
 There is nothing to fight and nothing to collect: the movement is the game.
 
 It is built from scratch in TypeScript on three.js, with no game engine. The movement model is a physics controller
@@ -20,11 +20,13 @@ then tuned into its own faster profile, and it is covered by a headless test sui
 
 - **A complete movement kit:** sprint, slide, mantle, wall climb and wallbounce, wall run, double jump, tap-strafe,
   superglide, zip lines, jump pads, and four abilities (DASH, GRAPPLE, LEAP, SLAM).
-- **Two timed courses with leaderboards:** guided Training and the THE RUN time trial, each with a top-ten leaderboard
-  of your fastest finishes, ranks from S to C, live splits against your best, and a ghost of your best run to race.
+- **Three timed races with leaderboards:** guided Training, the THE RUN time trial and CITY RUSH, a checkpoint race
+  over the city's roofs. Each keeps a top-ten leaderboard of your fastest finishes, with ranks from S to C, live splits
+  against your best, and a ghost of your best run to race.
+- **Career stats:** distance run, time in the air, top speed, and a count of every named move you have landed.
 - **A movement lab** of practice stations with a speed trap and a frame-by-frame superglide trainer, and **a 300 m city**
   of 145,000 surfaces to free-roam.
-- **Engineering you can check:** strict TypeScript, no engine, frame-rate-exact physics, 58 automated tests and CI on
+- **Engineering you can check:** strict TypeScript, no engine, frame-rate-exact physics, 67 automated tests and CI on
   every push.
 
 > Want to see the full, enhanced version running without installing anything? Ask Justin W.
@@ -92,7 +94,7 @@ the start screen and in the Esc menu, and are kept in your browser.
 
 ```bash
 npm run typecheck   # the TypeScript compiler in strict mode, no output means no errors
-npm test            # the headless test suite: 58 tests, every one should pass
+npm test            # the headless test suite: 67 tests, every one should pass
 npm run build       # a production build in dist/
 npm run preview     # serve that build at http://localhost:4173/
 ```
@@ -226,6 +228,30 @@ colour, so every ledge a mantle or a wall run could take reads from across the s
 
 ![A street in the city](docs/images/city-street.jpg)
 
+### CITY RUSH
+
+![CITY RUSH](docs/images/rush.jpg)
+
+A checkpoint race round the whole city. Six gates sit on roofs on every side of it, and the race is a loop: out from a
+street, through all six in order, and back to where you began. The next gate glows amber with a light column over it,
+the HUD's marker points at it from anywhere (held to the screen's edge when it is behind you), taken gates turn green,
+and a fall out of the world puts you back on the last gate with the clock still running. It has the same splits,
+ranks, leaderboard and ghost as THE RUN.
+
+The route is **measured, not placed**. A command-line tool (`tools/rush-route.ts`) loads the city's 145,029 collision
+boxes, stands the real movement controller on each of the 49 jump pads in turn, lets each pad throw it, and records
+where it comes down. Of the 49, 41 land somewhere higher than they start; the tool keeps the highest landing in each
+sixth of the compass and makes those the gates, so every gate is reachable by construction: ride its pad and you land
+in it. A test rides each pad again on every push, so a change to the city or the movement that broke the route would
+fail CI before anyone played it.
+
+### Your stats
+
+The Stats page (start screen and pause menu) keeps your career in this browser: distance covered, time played, time in
+the air and its share, your top speed, and how many of each named move you have landed (superglides, wallbounces,
+slide jumps, wall runs and the rest; a miss or a penalty does not count). It saves every few seconds and when you
+leave, and a private window or blocked site data costs the stats, never the game.
+
 ## How it works
 
 ### The stack
@@ -284,7 +310,8 @@ The suite drives the real controller headlessly through a scripted input and a f
 the crouch, the jump's apex at four frame rates, the slide's boost, cooldown and closed-form friction against a 100 kHz
 integration, the mantle and its refusals, a frame-perfect superglide and its named misses, the climb's reach and its zones, the wall run, zip line rides, and the collision grid against brute force on thousands of random boxes and rays.
 The courses are proved on their real geometry: a jump gets onto training's JUMP ledge and one jump does not get onto
-its DOUBLE JUMP ledge while two do; standing does not fit through THE RUN's vent and a slide does.
+its DOUBLE JUMP ledge while two do; standing does not fit through THE RUN's vent and a slide does; each of CITY RUSH's jump pads, ridden against the full
+city, lands inside its gate.
 GitHub Actions type-checks, tests and builds every push.
 More in [docs/TESTING.md](docs/TESTING.md).
 

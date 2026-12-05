@@ -37,6 +37,8 @@ expect(sim.p.pos.y).toBeCloseTo(2.0, 4);                // and puts you on top
 | `pads.test.ts` | a roof pad lands you on its roof and holds its column |
 | `courses.test.ts` | training's JUMP and DOUBLE JUMP rooms pass with their move and not without; THE RUN's vent takes a slide and not a standing body; training waits on its first room |
 | `leaderboard.test.ts` | a finish goes in time order and says where it landed; the board keeps ten; a tie goes below the earlier time |
+| `rush.test.ts` | CITY RUSH's route: each gate's jump pad, ridden by the real controller against the full city's 145,029 boxes, lands you inside the gate; the start has room to stand |
+| `stats.test.ts` | the career stats add up per frame, keep the top speed, count only landed moves, and list most-landed first |
 | `citydata.test.ts` | the city's binary parses to its meta's count; ropes, pads and spawns are inside the play area; every raised pad stands on a box |
 
 ## Writing a new one
