@@ -12,7 +12,7 @@ import { makeSky, LOOKS, type Sky } from "../world/sky";
 import type { Region } from "../world/region";
 import { ladderAhead } from "../core/traversal";
 import { clearTraversal } from "../core/traversal";
-import { Hud, type HudState, type TechLine } from "../ui/hud";
+import { Hud, type CourseHud, type HudState, type TechLine } from "../ui/hud";
 import { loadSettings, saveSettings, degPerCount, type Settings } from "../ui/settings";
 import { Menu, type Place } from "../ui/menu";
 import { SuperglideTrainer } from "../ui/trainer";
@@ -25,6 +25,7 @@ import { loadCity, buildCityRegion, type CityRegion } from "../world/city/cityvi
 import type { Courses } from "../world/course/courses";
 import { Audio } from "../audio/audio";
 import { Stats, statRows } from "./stats";
+import { buildReport, type RunReport } from "../coach/report";
 import { padLabel } from "../input/gamepad";
 import { setBinds } from "../input/input";
 
@@ -79,6 +80,8 @@ export class Game {
       this.trainer.onTech(name, detail);
       this.audio.tech(name, good);
       this.stats.onTech(name, good);
+      // (while a race's clock runs, every named move and miss goes into its report for the coach)
+      if (this.runHud) this.runLog.push({ name, detail, good, at: this.now });
     };
     this.runtime = new AbilityRuntime(this.player, this.abilities);
     this.abilityFx = new AbilityFx(this.scene);
@@ -94,6 +97,7 @@ export class Game {
         district: (id) => this.dropInto(id),
         restart: () => this.restart(),
         stats: () => statRows(this.stats.data),
+        lastRun: () => this.lastRun,
       },
       this.settings,
     );
@@ -213,6 +217,28 @@ export class Game {
     this.abilities.reset();
     void this.input.lock();
   }
+  /**
+   * The race in progress, for the coach: from the clock starting to the finish card, the HUD's splits and the tech line
+   * are kept, and at the finish they become the run's report. The HUD drops the splits once a run is finished, so the
+   * last frame's are the ones kept.
+   */
+  private trackRun(): void {
+    const k = this.region === this.lab ? this.courses?.hud(this.now) : this.region === this.city ? this.city?.rush.hud(this.now) : null;
+    if (k && k.time !== null && !k.finished) {
+      if (!this.runHud) this.runLog = [];
+      // (a copy: the HUD hands out its live splits array, which goes on changing)
+      this.runHud = { ...k, splits: [...k.splits] };
+    } else if (k?.finished && this.runHud) {
+      const course = this.region === this.city ? "CITY RUSH" : "THE RUN";
+      this.lastRun = buildReport(course, k.finished, this.runHud.splits, this.runLog, this.stats.data);
+      this.runHud = null;
+    } else this.runHud = null;
+  }
+  private runHud: CourseHud | null = null;
+  private runLog: TechLine[] = [];
+  /** the last finished race's report, for the coach */
+  private lastRun: RunReport | null = null;
+
   /** the number of the latest choice made in the menu */
   private goAsk = 0;
 
@@ -386,6 +412,7 @@ export class Game {
     this.region?.update?.(this.now, dt, this.player);
     if (this.region === this.lab) this.courses?.update(this.now, dt, this.player, moveIn);
     if (this.region === this.city) this.city?.rush.update(this.now, this.player);
+    this.trackRun();
     // out of the world: back to the start (or, in CITY RUSH, to the last gate taken)
     if (this.region && this.player.pos.y < this.region.fallY) {
       if (this.region === this.city && this.city?.rush.active) this.city.rush.respawn(this.player);

@@ -1,0 +1,10 @@
+{
+  "_note": "The AI coach (src/coach/coach.ts). model: Claude Opus 5.5, Anthropic's default model; effort set explicitly to its default, medium, since three tips from a small JSON report is not a hard problem. maxTokens is room for its thinking and the answer (non-streaming). tips: how many the coach gives. maxMisses: how many distinct misses go in the report, most frequent first, to keep the request small. retries and timeoutMs: the SDK's retry count for 429/5xx/network errors, and the wait per attempt.",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "maxTokens": 16000,
+  "tips": 3,
+  "maxMisses": 12,
+  "retries": 2,
+  "timeoutMs": 90000
+}

@@ -18,7 +18,7 @@ import { appendFileSync } from "node:fs";
 type Check = { section: string; name: string; ok: boolean; detail: string };
 const results: Check[] = [];
 const ONLY = (process.env.E2E_ONLY ?? "").split(",").filter(Boolean);
-const SECTIONS = ["start", "lab", "training", "therun", "menu", "city", "rush", "lifecycle"];
+const SECTIONS = ["start", "lab", "training", "therun", "menu", "city", "rush", "coach", "lifecycle"];
 
 /** a little of the game's own state, read in the page (the Game is window.speedy; its private fields are read as data) */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -60,7 +60,8 @@ async function section(browser: Browser, url: string, name: string): Promise<voi
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`pageerror: ${(e as Error).message}`));
   page.on("console", (m) => {
-    if (m.type() === "error" && !/favicon|404/.test(m.text())) errors.push(`console: ${m.text()}`);
+    // (the coach section's 401 is its own stand-in refusing a key on purpose)
+    if (m.type() === "error" && !/favicon|404/.test(m.text()) && !(name === "coach" && /status of 401/.test(m.text()))) errors.push(`console: ${m.text()}`);
   });
   const check = (n: string, ok: boolean, detail = "") => results.push({ section: name, name: n, ok, detail });
   const t = new Driver(page);
@@ -253,6 +254,59 @@ const RUN: Record<string, (t: Driver, check: CheckFn) => Promise<void>> = {
     check("the finish card comes up", await t.until(`!!${hud}?.finished`, 3000));
     const board = await t.get(() => JSON.parse(localStorage.getItem("speedy.board.rush") ?? "[]") as Array<{ time: number }>);
     check("the finish goes onto the CITY RUSH leaderboard", board.length === 1 && board[0].time > 0, JSON.stringify(board).slice(0, 80));
+  },
+
+  async coach(t, check) {
+    // Anthropic's API is stood in for, in the browser: the stand-in records what the page sent and answers as the API
+    // would (first a well-formed reply, then a 401), so the coach is tested end to end without a key or a bill.
+    const sent: Array<{ url: string; headers: Record<string, string>; body: G }> = [];
+    let answer: "ok" | "401" = "ok";
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS" };
+    await t.page.setRequestInterception(true);
+    t.page.on("request", (req) => {
+      if (!req.url().startsWith("https://api.anthropic.com/")) return void req.continue();
+      if (req.method() === "OPTIONS") return void req.respond({ status: 204, headers: cors });
+      sent.push({ url: req.url(), headers: req.headers(), body: JSON.parse(req.postData() ?? "{}") });
+      if (answer === "401") return void req.respond({ status: 401, headers: cors, contentType: "application/json", body: JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }) });
+      const advice = { summary: "A clean loop, lost most of its time on the way to CP 3.", tips: [1, 2, 3].map((i) => ({ title: `Tip ${i}`, where: `CP ${i}`, detail: `Detail ${i}.`, drill: "The roof pad in the lab" })) };
+      void req.respond({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify({ id: "msg_e2e", type: "message", role: "assistant", model: "claude-opus-5-5", content: [{ type: "text", text: JSON.stringify(advice) }], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 900, output_tokens: 300 } }) });
+    });
+    // before any race, the page says what to do
+    await t.click("COACH");
+    check("before a race, the coach says to finish one first", await t.until("/No finished race yet/.test(document.body.textContent)", 3000));
+    await t.click("BACK");
+    // a CITY RUSH run, gate to gate, gives the coach a report
+    await t.click("CITY RUSH");
+    await t.until(`/NEXT: CP 1/.test(${S}.city?.rush.hud(${S}.now)?.title ?? "")`, 120_000);
+    const gates = await t.get(() => (window as G).speedy.city.rush.gates.map((g: G) => ({ x: g.x, y: g.y, z: g.z })));
+    for (const g of gates) {
+      await t.run(`${S}.player.teleport(${g.x}, ${g.y + 0.1}, ${g.z}, 0)`);
+      await t.frames(4);
+    }
+    check("a finished race leaves a report for the coach", await t.until(`${S}.lastRun?.course === "CITY RUSH"`, 5000));
+    await t.menu();
+    await t.click("COACH");
+    await t.until("!!document.querySelector('.coach-key')", 3000);
+    check("the coach page shows exactly what will be sent", await t.get(() => /"course": "CITY RUSH"/.test(document.querySelector(".coach-sent pre")?.textContent ?? "")));
+    await t.page.type(".coach-key", "sk-ant-e2e-not-a-real-key");
+    await t.click("ASK THE COACH");
+    const tips = await t.until("document.querySelectorAll('.coach-tip').length === 3", 20_000);
+    check("the coach's three tips come back and are shown", tips, await t.get(() => document.querySelector(".coach-out")?.textContent?.slice(0, 80) ?? ""));
+    const req = sent[0];
+    check("one request, to the Messages API", sent.length === 1 && /\/v1\/messages/.test(req?.url ?? ""), `${sent.length} sent`);
+    check("it names the configured model, the fallback and the schema", req?.body.model === "claude-opus-5-5" && req?.body.fallbacks === "default" && req?.body.output_config?.format?.type === "json_schema", JSON.stringify({ model: req?.body.model, fallbacks: req?.body.fallbacks }));
+    const report = JSON.parse(String(req?.body.messages?.[0]?.content ?? "").replace(/^My run:\s*/, "") || "{}");
+    check("it carries the run, with a split at every checkpoint", report.course === "CITY RUSH" && report.splits?.length === gates.length && report.splits.at(-1).at === "FINISH", `${report.splits?.length} splits: ${(report.splits ?? []).map((x: G) => x.at).join(", ")}`);
+    check("the key goes in the request's Authorization header, and is kept in this browser", req?.headers["authorization"] === "Bearer sk-ant-e2e-not-a-real-key" && (await t.get(() => localStorage.getItem("speedy.coach.key"))) === "sk-ant-e2e-not-a-real-key", Object.keys(req?.headers ?? {}).join(","));
+    // asking again about the same run is answered from the page, not a second request
+    await t.click("BACK");
+    await t.click("COACH");
+    await t.until("document.querySelectorAll('.coach-tip').length === 3", 3000);
+    check("the same run's advice is kept: no second request", sent.length === 1, `${sent.length} sent`);
+    // a key the API refuses says so, in words the player can act on
+    answer = "401";
+    await t.click("ASK THE COACH");
+    check("a refused key says what to do", await t.until("/API key was not accepted/.test(document.querySelector('.coach-error')?.textContent ?? '')", 20_000), await t.get(() => document.querySelector(".coach-out")?.textContent ?? ""));
   },
 
   async lifecycle(t, check) {

@@ -8,6 +8,8 @@ import { ABILITIES } from "../abilities/abilities";
 import { renderBinds } from "./binds";
 import { leaderboards } from "../world/course/courses";
 import { fmt } from "./hud";
+import { savedKey, saveKey, type RunReport } from "../coach/report";
+import type { CoachAdvice } from "../coach/coach";
 
 /** somewhere the menu can send you */
 export interface Place {
@@ -33,6 +35,8 @@ export interface MenuHooks {
   restart(): void;
   /** the career stats, as rows of a name and a value */
   stats(): Array<[string, string]>;
+  /** the last finished race, as the coach reads it */
+  lastRun(): RunReport | null;
 }
 
 /** a DOM element, its attributes and its children, in one call */
@@ -59,7 +63,7 @@ export class Menu {
   /** a refusal or a hint under the buttons (the browser would not give the mouse) */
   private hint: HTMLDivElement;
   private body: HTMLDivElement;
-  private where: "start" | "pause" | "settings" | "boards" | "stats" = "start";
+  private where: "start" | "pause" | "settings" | "boards" | "stats" | "coach" = "start";
   private tab = "mouse";
 
   constructor(
@@ -109,6 +113,7 @@ export class Menu {
     const row = el("div", { class: "row" });
     row.append(button("LEADERBOARDS", () => this.showBoards()));
     row.append(button("STATS", () => this.showStats()));
+    row.append(button("COACH", () => this.showCoach()));
     row.append(button("SETTINGS", () => this.showSettings()));
     this.setBody(title, cards, row, el("p", { class: "small", text: "Esc opens this menu. Your settings are kept in this browser." }));
   }
@@ -130,6 +135,7 @@ export class Menu {
     for (const p of this.places) list.append(button(p.name, () => this.hooks.go(p.id)));
     list.append(button("LEADERBOARDS", () => this.showBoards()));
     list.append(button("STATS", () => this.showStats()));
+    list.append(button("COACH", () => this.showCoach()));
     list.append(button("SETTINGS", () => this.showSettings()));
     list.append(button("MAIN MENU", () => this.showStart()));
     this.setBody(el("div", { class: "title small" }, el("h1", { text: "PAUSED" })), list);
@@ -172,6 +178,54 @@ export class Menu {
     const done = button("BACK", () => this.back(), "btn primary");
     this.setBody(el("div", { class: "title small" }, el("h1", { text: "STATS" }), el("p", { text: "Everything you have done, across every visit in this browser." })), el("div", { class: "boards" }, table), el("div", { class: "row" }, done));
   }
+
+  /**
+   * The AI coach: the last race's report, the player's own API key, and three tips back from Claude. The report is shown
+   * in full before anything is sent, and the advice for a run is kept, so asking twice about one run costs one request.
+   */
+  showCoach(): void {
+    this.where = "coach";
+    const run = this.hooks.lastRun();
+    const done = button("BACK", () => this.back(), "btn primary");
+    const head = el("div", { class: "title small" }, el("h1", { text: "COACH" }), el("p", { text: "Finish THE RUN or CITY RUSH, and Claude reads the run: your splits against your best, every move you landed and every miss with its cause. Three tips come back." }));
+    if (!run) {
+      this.setBody(head, el("p", { class: "coach-empty", text: "No finished race yet. Finish THE RUN or CITY RUSH, then come back here." }), el("div", { class: "row" }, done));
+      return;
+    }
+    const keyBox = el("input", { type: "password", placeholder: "sk-ant-...", autocomplete: "off", spellcheck: "false", class: "coach-key" }) as HTMLInputElement;
+    keyBox.value = savedKey();
+    const keyRow = el("div", { class: "coach-keyrow" }, el("label", { text: "Your Anthropic API key" }), keyBox, button("FORGET KEY", () => {
+      saveKey("");
+      keyBox.value = "";
+    }, "btn small"));
+    const note = el("p", { class: "small", text: "Kept only in this browser and sent only to Anthropic's API, from this page. Each question is one request on your account." });
+    const out = el("div", { class: "coach-out" });
+    const sent = el("details", { class: "coach-sent" }, el("summary", { text: "What gets sent" }), el("pre", { text: JSON.stringify(run, null, 2) }));
+    const summary = `${run.course}: ${fmt(run.time)}, rank ${run.rank}${run.newBest ? ", a new best" : run.previousBest !== null ? `, best ${fmt(run.previousBest)}` : ""}`;
+    const show = (a: CoachAdvice) => {
+      out.replaceChildren(el("p", { class: "coach-summary", text: a.summary }), ...a.tips.map((t, i) => el("div", { class: "coach-tip" }, el("h3", { text: `${i + 1}. ${t.title}` }), el("p", { class: "coach-where", text: t.where }), el("p", { text: t.detail }), el("p", { class: "coach-drill", text: `Practise: ${t.drill}` }))));
+    };
+    const ask = button("ASK THE COACH", async () => {
+      saveKey(keyBox.value.trim());
+      ask.disabled = true;
+      out.replaceChildren(el("p", { class: "coach-wait", text: "The coach is reading your run..." }));
+      try {
+        // the coach, its schema and the API client load on the first question only
+        const { askCoach } = await import("../coach/coach");
+        const advice = await askCoach(run, keyBox.value);
+        this.advice = { run, advice };
+        show(advice);
+      } catch (e) {
+        out.replaceChildren(el("p", { class: "coach-error", text: (e as Error).name === "CoachError" ? (e as Error).message : `Something went wrong: ${(e as Error).message}` }));
+      } finally {
+        ask.disabled = false;
+      }
+    }, "btn primary");
+    if (this.advice?.run === run) show(this.advice.advice);
+    this.setBody(head, el("p", { class: "coach-run", text: summary }), keyRow, note, el("div", { class: "row" }, ask, done), out, sent);
+  }
+  /** the coach's answer for the last run asked about */
+  private advice: { run: RunReport; advice: CoachAdvice } | null = null;
 
   /** the settings, a tab at a time; every change is applied and saved at once */
   showSettings(): void {
@@ -318,7 +372,7 @@ export class Menu {
     if (up || down) list[this.focusIndex].focus();
     if (press) (document.activeElement as HTMLElement | null)?.click();
     if (back) {
-      if (this.where === "settings" || this.where === "boards" || this.where === "stats") this.back();
+      if (this.where === "settings" || this.where === "boards" || this.where === "stats" || this.where === "coach") this.back();
       else if (this.where === "pause") this.hooks.play();
     }
   }
