@@ -377,7 +377,7 @@ export class Game {
     if (!playing) {
       this.audio.pause();
       this.sky.follow(this.camera);
-      this.hud.draw(this.hudState());
+      this.hud.clear();
       this.renderer.render();
       input.endFrame();
       return;

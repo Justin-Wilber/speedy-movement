@@ -120,6 +120,11 @@ export class Hud {
     }
   }
 
+  /** nothing on the HUD: the menu is up, and the HUD's titles and cards drew straight through its pages */
+  clear(): void {
+    this.ctx.clearRect(0, 0, this.w, this.h);
+  }
+
   draw(s: HudState): void {
     const c = this.ctx;
     c.clearRect(0, 0, this.w, this.h);
