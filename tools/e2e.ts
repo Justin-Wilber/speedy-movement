@@ -1,0 +1,313 @@
+// The end-to-end suite: the real game, built by Vite, played in headless Chrome through real key presses, one section
+// per place or feature. Where the unit tests prove the movement model's numbers, this proves the page a player meets:
+// the start screen's places, the moves on real keys, both courses, the city's download and mount, CITY RUSH run gate to
+// gate onto its leaderboard, the menus, and the faults the bug hunts found, each kept as a check so it cannot return.
+//
+// Run: npm run e2e            (starts its own Vite server on a free port and stops it after)
+//      E2E_ONLY=lab,rush npm run e2e     only those sections
+//      E2E_URL=http://localhost:5173/ npm run e2e     against a server already running
+//
+// The page is driven by puppeteer, which sets navigator.webdriver: the game then never takes the real pointer or
+// keyboard locks (src/input/input.ts), so a run never grabs the mouse of the machine it is on. Timings are polled, never
+// slept and hoped: a software-rendered CI browser draws at a fraction of a desktop's frame rate, and a fixed wait that
+// passes on a GPU fails there.
+import puppeteer, { type Browser, type Page } from "puppeteer";
+import { createServer, type ViteDevServer } from "vite";
+import { appendFileSync } from "node:fs";
+
+type Check = { section: string; name: string; ok: boolean; detail: string };
+const results: Check[] = [];
+const ONLY = (process.env.E2E_ONLY ?? "").split(",").filter(Boolean);
+const SECTIONS = ["start", "lab", "training", "therun", "menu", "city", "rush", "lifecycle"];
+
+/** a little of the game's own state, read in the page (the Game is window.speedy; its private fields are read as data) */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type G = any;
+
+async function main(): Promise<void> {
+  let server: ViteDevServer | null = null;
+  let url = process.env.E2E_URL;
+  if (!url) {
+    server = await createServer({ server: { port: 0, strictPort: false }, logLevel: "error", clearScreen: false });
+    await server.listen();
+    url = server.resolvedUrls!.local[0];
+  }
+  const browser = await puppeteer.launch({
+    headless: true,
+    protocolTimeout: 600_000,
+    // --no-sandbox: CI's Linux runners refuse Chrome's sandbox; the swiftshader flag lets WebGL fall back to software there
+    args: ["--no-sandbox", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--window-size=1280,720"],
+  });
+  const t0 = Date.now();
+  try {
+    for (const name of SECTIONS) {
+      if (ONLY.length && !ONLY.includes(name)) continue;
+      await section(browser, url, name);
+    }
+  } finally {
+    await browser.close();
+    await server?.close();
+  }
+  report((Date.now() - t0) / 1000);
+}
+
+/** one section on a fresh page and a fresh browser profile's storage, so no section leans on another's leftovers */
+async function section(browser: Browser, url: string, name: string): Promise<void> {
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.setViewport({ width: 1280, height: 720 });
+  page.setDefaultTimeout(0);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(`pageerror: ${(e as Error).message}`));
+  page.on("console", (m) => {
+    if (m.type() === "error" && !/favicon|404/.test(m.text())) errors.push(`console: ${m.text()}`);
+  });
+  const check = (n: string, ok: boolean, detail = "") => results.push({ section: name, name: n, ok, detail });
+  const t = new Driver(page);
+  try {
+    await page.goto(url, { waitUntil: "networkidle2" });
+    await page.waitForFunction(() => (window as G).speedy, { timeout: 30_000 });
+    await RUN[name](t, check);
+  } catch (e) {
+    check("section ran to its end", false, (e as Error).message.split("\n")[0]);
+  }
+  check("no page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
+  await ctx.close();
+}
+
+/** the page, as a test drives it */
+class Driver {
+  constructor(readonly page: Page) {}
+  /** a value read in the page */
+  get<T>(fn: () => T): Promise<T> {
+    return this.page.evaluate(fn) as Promise<T>;
+  }
+  run(src: string): Promise<unknown> {
+    return this.page.evaluate(src);
+  }
+  /** a menu button by its label */
+  async click(label: string): Promise<void> {
+    const found = await this.page.evaluate((l) => {
+      const b = [...document.querySelectorAll("button")].find((x) => x.textContent?.trim().includes(l));
+      b?.click();
+      return !!b;
+    }, label);
+    if (!found) throw new Error(`no button "${label}"`);
+  }
+  /** wait until a condition holds in the page, up to `ms`; true if it did */
+  async until(src: string, ms = 10_000): Promise<boolean> {
+    try {
+      await this.page.waitForFunction(src, { timeout: ms, polling: 50 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  /** hold a key until a condition holds (or `ms` runs out), then let go */
+  async holdUntil(key: Parameters<Page["keyboard"]["down"]>[0], src: string, ms = 10_000): Promise<boolean> {
+    await this.page.keyboard.down(key);
+    const ok = await this.until(src, ms);
+    await this.page.keyboard.up(key);
+    return ok;
+  }
+  press(key: Parameters<Page["keyboard"]["press"]>[0]): Promise<void> {
+    return this.page.keyboard.press(key);
+  }
+  /** a few frames of the game's own loop */
+  async frames(n = 3): Promise<void> {
+    // (a string, not a function: tsx names the inner arrow with a helper the page does not have)
+    await this.page.evaluate(`new Promise((r) => { let k = 0; const f = () => (++k >= ${n} ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
+  }
+  /** out to the menu, as Esc does */
+  async menu(): Promise<void> {
+    await this.run("window.speedy.input.unlock()");
+    await this.until("!!document.querySelector('button')", 5000);
+  }
+  /** WORLD_SOLIDS' length: what the collision holds now */
+  solids(): Promise<number> {
+    return this.page.evaluate(async () => (await import("/src/core/solids.ts" as string)).WORLD_SOLIDS.length) as Promise<number>;
+  }
+}
+
+type CheckFn = (name: string, ok: boolean, detail?: string) => void;
+const S = "window.speedy";
+
+const RUN: Record<string, (t: Driver, check: CheckFn) => Promise<void>> = {
+  async start(t, check) {
+    const cards = await t.get(() => [...document.querySelectorAll(".card h2")].map((h) => h.textContent));
+    check("the start screen offers the five places", cards.join(",") === "TRAINING,MOVEMENT LAB,THE RUN,CITY RUSH,THE CITY", cards.join(", "));
+    const buttons = await t.get(() => [...document.querySelectorAll("button")].map((b) => b.textContent?.trim()));
+    for (const b of ["SETTINGS", "LEADERBOARDS", "STATS"]) check(`the start screen has ${b}`, buttons.some((x) => x?.includes(b)));
+  },
+
+  async lab(t, check) {
+    await t.click("MOVEMENT LAB");
+    check("the lab starts playing", await t.until(`${S}.input.playing && ${S}.region?.id === "lab"`));
+    const sprint = await t.holdUntil("w", `${S}.player.speed > 13.5`);
+    check("W sprints to 14 m/s", sprint, (await t.get(() => (window as G).speedy.player.speed)).toFixed(2));
+    await t.page.keyboard.down("w");
+    await t.until(`${S}.player.speed > 13.5`);
+    await t.page.keyboard.down("Control");
+    const slid = await t.until(`${S}.player.sliding && ${S}.player.speed > 14.2`, 3000);
+    await t.page.keyboard.up("Control");
+    await t.page.keyboard.up("w");
+    check("Ctrl at a sprint slides, with a boost", slid);
+    await t.until(`${S}.player.onGround && !${S}.player.sliding`, 5000);
+    await t.press("Space");
+    check("Space jumps", await t.until(`!${S}.player.onGround`, 2000));
+    await t.until(`${S}.player.vel.y < 2`, 3000);
+    await t.press("Space");
+    check("Space in the air is a double jump, named on the tech line", await t.until(`${S}.tech.some((x) => x.name === "DOUBLE JUMP")`, 2000));
+    await t.until(`${S}.player.onGround`, 5000);
+    await t.press("r");
+    await t.until(`Math.abs(${S}.player.pos.z - 4) < 0.5`, 3000);
+    const z0 = await t.get(() => (window as G).speedy.player.pos.z);
+    await t.press("f");
+    check("F dashes", await t.until(`Math.abs(${S}.player.pos.z - ${z0}) > 10`, 3000));
+    await t.press("r");
+    check("R returns to the spawn", await t.until(`Math.abs(${S}.player.pos.z - 4) < 0.5`, 3000));
+    // the speed trap, run for real down the strip
+    await t.run(`${S}.player.teleport(0, 0, -30, 0)`);
+    const trap = await t.holdUntil("w", `${S}.lab.trap !== null`, 8000);
+    const speed = await t.get(() => (window as G).speedy.lab.trap?.speed ?? 0);
+    check("the speed trap reads a real speed", trap && speed > 5 && speed < 20, speed.toFixed(2));
+    // the rope up the tower: E at its foot rides it up
+    await t.run(`${S}.player.teleport(0, 0, -91.8, 0)`);
+    const prompt = await t.until(`${S}.player.zipPrompt`, 3000);
+    await t.press("e");
+    check("E grabs the tower's rope and rides it up", prompt && (await t.until(`${S}.player.pos.y > 4`, 5000)));
+    // the roof pad throws you onto the tower
+    await t.run(`${S}.player.teleport(12, 0, -96, 0)`);
+    check("the roof pad lands you on the tower", await t.until(`${S}.player.pos.y > 13 && ${S}.player.pos.x < 8.5 && ${S}.player.onGround`, 10_000));
+  },
+
+  async training(t, check) {
+    await t.click("TRAINING");
+    const hud = `${S}.courses.tutorialHud(${S}.now, ${S}.player)`;
+    check("training starts at MOVE", await t.until(`${hud}?.title === "MOVE"`));
+    check("walking to the first door passes MOVE", await t.holdUntil("w", `${hud}?.title === "JUMP"`, 10_000));
+    await t.run(`${S}.player.teleport(21, 0, 44.5, 180)`);
+    await t.page.keyboard.down("w");
+    // walk into the ledge's face, then jump from standing against it: one jump tops it, from any frame rate
+    await t.until(`${S}.player.onGround && ${S}.player.pos.z > 47`, 3000);
+    await t.press("Space");
+    const jumped = await t.until(`${hud}?.title === "DOUBLE JUMP"`, 5000);
+    await t.page.keyboard.up("w");
+    check("a jump onto the ledge passes JUMP", jumped, await t.get(() => { const w = (window as G).speedy; const p = w.player.pos; return `${w.courses.tutorialHud(w.now, w.player)?.title} at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`; }));
+    await t.press("f");
+    check("the ability is held back before the DASH room", await t.until(`/DASH ROOM/.test(${S}.notice?.text ?? "")`, 2000));
+  },
+
+  async therun(t, check) {
+    await t.click("THE RUN");
+    check("THE RUN's clock starts at the green line", await t.holdUntil("w", `(${S}.courses.hud(${S}.now)?.time ?? 0) > 0`, 8000));
+    // out of the course mid-run: its clock stops (a bug hunt found it running on)
+    await t.run(`${S}.player.teleport(0, 0, 4, 0)`);
+    check("walking out of THE RUN mid-run stops its clock", await t.until(`${S}.courses.active === null && ${S}.courses.run.startedAt === null`, 3000));
+  },
+
+  async menu(t, check) {
+    await t.click("SETTINGS");
+    await t.until("!!document.querySelector('input')", 3000);
+    // a setting applies at once and is saved
+    await t.run(`(() => { const s = ${S}.settings; s.fov = 80; ${S}.applySettings(s); })()`);
+    const saved = await t.get(() => JSON.parse(localStorage.getItem("speedy.settings.v1") || "{}").fov);
+    check("a setting is saved to the browser", saved === 80, String(saved));
+    await t.click("BACK");
+    check("Back from settings returns to the start screen", await t.until("document.querySelectorAll('.card').length === 5", 3000));
+    await t.click("LEADERBOARDS");
+    const boards = await t.get(() => [...document.querySelectorAll(".board h3, .board caption, .board .title")].map((h) => h.textContent));
+    check("the leaderboards page lists the three races", await t.until("document.querySelectorAll('.board').length === 3", 3000), boards.join(", "));
+    await t.click("BACK");
+    await t.click("STATS");
+    check("the stats page lists the career totals", await t.until("/Distance/.test(document.body.textContent) && /Top speed/.test(document.body.textContent)", 3000));
+  },
+
+  async city(t, check) {
+    await t.click("THE CITY");
+    check("the city downloads and mounts", await t.until(`${S}.region?.id === "city"`, 120_000));
+    check("all 145,029 of the city's boxes are in the collision", (await t.solids()) === 145029, String(await t.solids()));
+    await t.run(`${S}.dropInto("c")`);
+    check("a district drop lands on something", await t.until(`${S}.player.onGround`, 15_000));
+    check("the city plays", await t.holdUntil("w", `${S}.player.speed > 5`, 8000));
+  },
+
+  async rush(t, check) {
+    await t.click("CITY RUSH");
+    const hud = `${S}.city?.rush.hud(${S}.now)`;
+    check("CITY RUSH starts with the first gate next", await t.until(`/NEXT: CP 1/.test(${hud}?.title ?? "")`, 120_000));
+    // the race run gate to gate (by teleport: the route's reachability is the unit suite's to prove), onto its leaderboard
+    const gates = await t.get(() => {
+      const r = (window as G).speedy.city.rush;
+      return r.gates.map((g: G) => ({ x: g.x, y: g.y, z: g.z }));
+    });
+    for (const [i, g] of gates.entries()) {
+      await t.run(`${S}.player.teleport(${g.x}, ${g.y + 0.1}, ${g.z}, 0)`);
+      const want = i + 1 < gates.length ? `/NEXT: ${i + 1 < gates.length - 1 ? `CP ${i + 2}` : "FINISH"}/` : "/NEXT: DONE/";
+      if (!(await t.until(`${want}.test(${hud}?.title ?? "")`, 5000))) {
+        check(`gate ${i + 1} of ${gates.length} is taken`, false, await t.get(() => (window as G).speedy.city.rush.hud((window as G).speedy.now)?.title));
+        return;
+      }
+    }
+    check("every gate is taken in order", true, `${gates.length} gates`);
+    check("the finish card comes up", await t.until(`!!${hud}?.finished`, 3000));
+    const board = await t.get(() => JSON.parse(localStorage.getItem("speedy.board.rush") ?? "[]") as Array<{ time: number }>);
+    check("the finish goes onto the CITY RUSH leaderboard", board.length === 1 && board[0].time > 0, JSON.stringify(board).slice(0, 80));
+  },
+
+  async lifecycle(t, check) {
+    // the lab is built once and kept: trips to the city and back leave the same collision and the same GPU memory. The
+    // first trip is the baseline (it loads the city, which is kept by design); the next two must add nothing.
+    const trip = async () => {
+      await t.menu();
+      await t.click("THE CITY");
+      await t.until(`${S}.region?.id === "city"`, 120_000);
+      await t.menu();
+      await t.click("MOVEMENT LAB");
+      await t.until(`${S}.region?.id === "lab"`);
+      await t.frames(10);
+    };
+    // first, on a page that has not downloaded the city: THE CITY chosen, then the lab before the download is done.
+    // The download finishing must not pull you out of the lab (it used to).
+    await t.click("MOVEMENT LAB");
+    await t.until(`${S}.region?.id === "lab"`);
+    await t.run(`(() => { ${S}.go("city"); ${S}.go("lab"); })()`);
+    await t.until(`!!${S}.city`, 120_000);
+    await t.frames(10);
+    check("a later choice wins over a city still downloading", await t.get(() => (window as G).speedy.region?.id === "lab"));
+    await trip();
+    const solids0 = await t.solids();
+    const mem0 = await t.get(() => ({ ...(window as G).speedy.renderer.gl.info.memory }));
+    await trip();
+    await trip();
+    const solids1 = await t.solids();
+    const mem1 = await t.get(() => ({ ...(window as G).speedy.renderer.gl.info.memory }));
+    check("back in the lab, its collision is as on the first visit", solids1 === solids0, `${solids0} -> ${solids1}`);
+    check("two trips to the city and back leak no lab textures", mem1.textures <= mem0.textures, `textures ${mem0.textures} -> ${mem1.textures}`);
+    // MOVEMENT LAB chosen from inside a course leaves the course (it used to resume it)
+    await t.menu();
+    await t.click("THE RUN");
+    await t.until(`${S}.courses.active === "therun"`);
+    await t.menu();
+    await t.click("MOVEMENT LAB");
+    check("MOVEMENT LAB from inside a course leaves the course", await t.until(`${S}.courses.active === null && Math.abs(${S}.player.pos.z - 4) < 1`, 3000));
+  },
+};
+
+function report(secs: number): void {
+  const failed = results.filter((r) => !r.ok);
+  for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  [${r.section}] ${r.name}${r.detail ? `  (${r.detail})` : ""}`);
+  console.log(`\n${results.length - failed.length} of ${results.length} checks pass in ${secs.toFixed(0)} s`);
+  // on GitHub Actions, the same table on the run's summary page
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (summary) {
+    const rows = results.map((r) => `| ${r.ok ? "✅" : "❌"} | ${r.section} | ${r.name} | ${r.detail.replace(/\|/g, "/")} |`);
+    appendFileSync(summary, `## End-to-end\n\n${results.length - failed.length} of ${results.length} checks pass in ${secs.toFixed(0)} s\n\n| | Section | Check | Detail |\n| --- | --- | --- | --- |\n${rows.join("\n")}\n`);
+  }
+  process.exitCode = failed.length ? 1 : 0;
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
