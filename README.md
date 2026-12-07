@@ -24,10 +24,13 @@ then tuned into its own faster profile, and it is covered by a headless test sui
   over the city's roofs. Each keeps a top-ten leaderboard of your fastest finishes, with ranks from S to C, live splits
   against your best, and a ghost of your best run to race.
 - **Career stats:** distance run, time in the air, top speed, and a count of every named move you have landed.
+- **An AI coach:** finish a race and Claude reads it (your splits against your best, every move you landed, every miss
+  with its cause) and gives back three tips tied to the rooms and gates where you lost time.
 - **A movement lab** of practice stations with a speed trap and a frame-by-frame superglide trainer, and **a 300 m city**
   of 145,000 surfaces to free-roam.
-- **Engineering you can check:** strict TypeScript, no engine, frame-rate-exact physics, 67 automated tests and CI on
-  every push.
+- **Engineering you can check:** strict TypeScript, no engine, frame-rate-exact physics, and automated testing on
+  every push: unit tests of the physics, an end-to-end suite that plays the game in a real browser, and an automated
+  bug hunt that plays every place looking for faults nobody wrote a check for.
 
 > Want to see the full, enhanced version running without installing anything? Ask Justin W.
 
@@ -94,7 +97,9 @@ the start screen and in the Esc menu, and are kept in your browser.
 
 ```bash
 npm run typecheck   # the TypeScript compiler in strict mode, no output means no errors
-npm test            # the headless test suite: 67 tests, every one should pass
+npm test            # the unit tests: every one should pass
+npm run e2e         # the game played in headless Chrome, section by section: every check should say PASS
+npm run hunt        # the automated bug hunt: should end with "no faults" (report in shots/hunt/report.md)
 npm run build       # a production build in dist/
 npm run preview     # serve that build at http://localhost:4173/
 ```
@@ -115,7 +120,10 @@ npm run preview     # serve that build at http://localhost:4173/
 | `npm run dev` | the game on a local dev server, reloading on save |
 | `npm run build` | type-check, then a static production build in `dist/` |
 | `npm run preview` | serve the production build |
-| `npm test` | the test suite (Vitest) |
+| `npm test` | the unit tests (Vitest) |
+| `npm run e2e` | the end-to-end suite: the game played in headless Chrome; `E2E_ONLY=lab,rush` for some sections |
+| `npm run hunt` | the automated bug hunt: a seeded random player and a watchdog; `HUNT_SEED`, `HUNT_SECS` |
+| `npm run verify` | everything before a release: type-check, unit tests and the end-to-end suite |
 | `npm run typecheck` | the TypeScript compiler, no output |
 | `npm run city:stats` | numbers about the city's layout, read off its baked data |
 
@@ -252,6 +260,17 @@ the air and its share, your top speed, and how many of each named move you have 
 slide jumps, wall runs and the rest; a miss or a penalty does not count). It saves every few seconds and when you
 leave, and a private window or blocked site data costs the stats, never the game.
 
+### The AI coach
+
+Finish THE RUN or CITY RUSH and open **COACH** (start screen or pause menu). The page shows the run it is about to
+send, word for word, and a box for your Anthropic API key. Ask, and a few seconds later three tips come back, each
+naming the room or gate it is about, what to change, why that is faster, and where in the game to practise it.
+
+It works because the game already knows a lot about your run. The movement controller names every move it sees and,
+for a miss, says exactly why it failed ("crouch 3 frames after jump (needs exactly 1)", "jumped too early: wait
+0.2 s"), and the courses keep a split at every room or gate against your best. The coach sends that evidence, not a
+description of it, and the model is told to rest every tip on something in it.
+
 ## How it works
 
 ### The stack
@@ -291,6 +310,28 @@ in 48 m chunks the frustum can drop,
 with a shader that draws the metre grid in world space and lights each box's top edges in its district's colour,
 measured in metres from the instance's own scale so a kerb and a tower get the same line.
 
+### The AI coach
+
+The coach is a small, production-shaped LLM integration, built the way one would be in a business application:
+
+- **Structured data in.** The run goes as a typed JSON report (`src/coach/report.ts`): the time, each split with its
+  difference from the best, moves landed by count, misses grouped by the controller's own reason, and a short career
+  summary so the advice fits a beginner or a veteran. A system prompt explains the game's moves and how to read the
+  report; it never changes between requests, so it is marked for prompt caching.
+- **A schema, not parsing, out.** The reply is constrained by structured outputs to a Zod schema (a summary, then tips
+  of title, place, detail and drill), and the SDK validates it, so the page never scrapes JSON out of prose.
+- **Bring your own key.** There is no server here to hold a secret, and a key in a static page is a key for everyone,
+  so the player pastes their own. It is kept only in their browser and sent only to Anthropic's API.
+- **Every failure has a sentence.** A refused key, a rate limit, a timeout, no network, a declined request and a
+  malformed reply each get their own message telling the player what to do; transient failures retry first.
+- **Nothing on the hot path.** The SDK and the schema library load on the first question, so the game's bundle does
+  not carry them, and the answer for a run is kept, so asking twice costs one request.
+- **Tested without a key.** A unit test holds the system prompt to the controller's source: every move name the
+  controller can report must be explained in the prompt, so a new move cannot reach the coach unexplained (it caught
+  one, ZIP CROUCH, on its first run). The end-to-end suite stands in for the API inside the browser: it checks the
+  request the page really sends (model, schema, fallback, the run's splits, where the key goes), returns a reply, and
+  then a 401, and checks what the player sees for each.
+
 ### Rendering and feel
 
 A gradient sky dome with its sun or moon, filmic tone mapping, soft shadows
@@ -301,18 +342,40 @@ rises with speed, the rope's whir), so the game ships no audio files.
 
 ## Testing
 
+Three layers, all automated and all run by GitHub Actions on every push, each writing its results to the run's
+summary page:
+
 ```bash
-npm test
+npm test          # unit: the physics and the courses, headless, in milliseconds
+npm run e2e       # end-to-end: the real game in a real browser, on real key presses
+npm run hunt      # the bug hunt: a random player and a watchdog, looking for what nobody wrote a check for
 ```
 
-The suite drives the real controller headlessly through a scripted input and a fixed-rate clock
+**Unit.** The suite drives the real controller headlessly through a scripted input and a fixed-rate clock
 (`tests/helpers/sim.ts`). It checks the model against its own numbers: the time to each acceleration band, the stop,
 the crouch, the jump's apex at four frame rates, the slide's boost, cooldown and closed-form friction against a 100 kHz
 integration, the mantle and its refusals, a frame-perfect superglide and its named misses, the climb's reach and its zones, the wall run, zip line rides, and the collision grid against brute force on thousands of random boxes and rays.
 The courses are proved on their real geometry: a jump gets onto training's JUMP ledge and one jump does not get onto
 its DOUBLE JUMP ledge while two do; standing does not fit through THE RUN's vent and a slide does; each of CITY RUSH's jump pads, ridden against the full
 city, lands inside its gate.
-GitHub Actions type-checks, tests and builds every push.
+
+**End-to-end.** `tools/e2e.ts` builds the game with Vite, opens it in headless Chrome and plays it, one section per
+place: the start screen, every move on its real key, Training's rooms, THE RUN's clock, the menus and saved settings,
+the city's download, CITY RUSH run gate to gate onto its leaderboard, and the AI coach against a stand-in for
+Anthropic's API that checks what the page sends. It also guards the faults past bug hunts
+found (a GPU leak on every return to the lab, a slow download overriding a later choice), and each of those checks was
+proven by putting its bug back and watching it fail. Waits are polled, never slept, so it passes the same on a
+desktop GPU and in CI's software-rendered browser.
+
+**Bug hunt.** `tools/hunt.ts` plays every place twice with a seeded random player (running, jumping, sliding, using
+the ability, grabbing ropes, turning) while a watchdog inside the page records errors, failed requests, numbers that
+are not numbers, falls the game did not catch, impossible speeds, stalls and a body trapped in geometry; and the
+second tour must end with no more on the GPU than the first. It writes a report with screenshots, kept by CI as an
+artifact, and the same seed replays the same run, so anything it finds can be played again. Its first run found a
+real fault: the page had no icon, so every load logged a 404.
+
+The browser tools never take the real mouse or keyboard: under automation the game never asks for the pointer lock,
+so a test run cannot trap the cursor of the machine it is on.
 More in [docs/TESTING.md](docs/TESTING.md).
 
 ## Project layout
@@ -327,10 +390,11 @@ src/
   render/      the renderer and its bloom
   audio/       the synthesised sound
   ui/          the HUD, the menus, the settings, the superglide trainer
+  coach/       the AI coach: the run's report, and the request to Claude
   config/      every gameplay number, each file with a _note saying why
 public/city/   the city's baked layout
 tests/         the headless suite
-tools/         command-line tools
+tools/         command-line tools: the end-to-end suite, the bug hunt, the route generator, city stats
 docs/          architecture, the movement model, testing, decisions, the roadmap and the devlog
 ```
 

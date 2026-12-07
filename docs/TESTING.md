@@ -38,6 +38,7 @@ expect(sim.p.pos.y).toBeCloseTo(2.0, 4);                // and puts you on top
 | `courses.test.ts` | training's JUMP and DOUBLE JUMP rooms pass with their move and not without; THE RUN's vent takes a slide and not a standing body; training waits on its first room |
 | `leaderboard.test.ts` | a finish goes in time order and says where it landed; the board keeps ten; a tie goes below the earlier time |
 | `rush.test.ts` | CITY RUSH's route: each gate's jump pad, ridden by the real controller against the full city's 145,029 boxes, lands you inside the gate; the start has room to stand |
+| `coach.test.ts` | the coach's report from a run (splits against the best and the finish, moves landed, misses grouped by reason); its brief explains every move name in the controller's source; its reply schema |
 | `stats.test.ts` | the career stats add up per frame, keep the top speed, count only landed moves, and list most-landed first |
 | `citydata.test.ts` | the city's binary parses to its meta's count; ropes, pads and spawns are inside the play area; every raised pad stands on a box |
 
@@ -49,3 +50,60 @@ expect(sim.p.pos.y).toBeCloseTo(2.0, 4);                // and puts you on top
 4. Expect against the config's own numbers (`MOVE.*`, `EXTRA.*`), never against a number typed into the test: when the
    tuning changes, a test written against the table still means what it says.
 5. To show a test catches what it is for, put the bug back and watch it fail before trusting it.
+
+## The end-to-end suite
+
+```bash
+npm run e2e                      # every section, on its own Vite server
+E2E_ONLY=lab,rush npm run e2e    # only those sections
+E2E_URL=http://localhost:5173/ npm run e2e   # against a server already running
+```
+
+`tools/e2e.ts` plays the built game in headless Chrome (puppeteer) on real key presses. Each section gets a fresh page
+and fresh browser storage, so none leans on another's leftovers.
+
+| Section | What it proves |
+| --- | --- |
+| `start` | the start screen offers the five places and the Settings, Leaderboards and Stats pages |
+| `lab` | sprint, slide, jump, double jump, dash and respawn on their keys; the speed trap; the tower's rope; the roof pad |
+| `training` | the first rooms pass on their moves; the ability is held back before the DASH room |
+| `therun` | the clock starts at the green line, and stops if you walk out mid-run |
+| `menu` | a setting applies and is saved; Back returns where you came from; the leaderboards and stats pages |
+| `city` | the city downloads, all 145,029 boxes mount, a district drop lands, and it plays |
+| `rush` | CITY RUSH run gate to gate, the finish card, and the time on its leaderboard |
+| `coach` | with Anthropic's API stood in for in the browser: the coach before a race; after one, the report shown, the request sent (model, schema, fallback, the run's splits, the key's header), three tips shown, the same run not asked twice, a refused key explained |
+| `lifecycle` | a later choice wins over a city still downloading; the lab's collision and GPU memory unchanged after trips to the city; MOVEMENT LAB leaves a course |
+
+Every wait is a condition polled in the page, never a fixed sleep: CI's browsers draw in software at a fraction of a
+desktop's frame rate, and a sleep that passes on a GPU fails there.
+
+## The bug hunt
+
+```bash
+npm run hunt                       # every place twice, 20 s each, seed 1
+HUNT_SEED=7 HUNT_SECS=60 npm run hunt
+HUNT_PLACES=lab,city npm run hunt
+```
+
+`tools/hunt.ts` is for the faults nobody thought to write a check for. A seeded random player plays each place while a
+watchdog in the page records:
+
+| Fault | Fails the run |
+| --- | --- |
+| a page error, console error, failed request or HTTP error | yes |
+| a position, velocity or view angle that is not a number | yes |
+| a body far below the world that was not put back | yes |
+| a horizontal speed over 90 m/s (no move reaches it) | yes |
+| a frame over 1 s outside a download, on a GPU | yes |
+| the second tour ending with more GPU textures or geometries than the first (a leak) | yes |
+| a frame over 250 ms | no, a note |
+| on the ground, running, and not moved for 8 s (trapped, or a wall) | no, a note |
+
+The report (`shots/hunt/report.md` and `report.json`) lists each fault with its place and count, and what the GPU and
+the JS heap held after every visit; a screenshot of each place sits beside it. The same seed plays the same inputs.
+
+## Proving a check
+
+A new check is proven by putting the bug back and watching it fail, then restoring the fix and watching it pass. The
+lifecycle checks and the hunt's leak check were each proven this way: a lab rebuilt on every visit takes the textures
+from 52 to 90 over two trips, and a city download that ignores a later choice leaves you in the city.

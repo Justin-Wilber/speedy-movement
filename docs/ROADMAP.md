@@ -102,6 +102,14 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M54 | 2026-12-05 | Career stats and the Stats page |
 | M55 | 2026-12-05 | Bug hunt: thirteen fixes across the menu, the courses, the lab's lifetime and the pause |
 
+## v1.3.0 (2026-12-06)
+
+| # | Date | Milestone |
+| --- | --- | --- |
+| M56 | 2026-12-06 | End-to-end suite: the real game in headless Chrome, section by section, regressions proven by putting bugs back |
+| M57 | 2026-12-06 | Automated bug hunt: seeded random play, an in-page watchdog, a leak check; both browser suites in CI |
+| M58 | 2026-12-06 | The AI coach: a run report to Claude, structured tips back, tested against an API stand-in |
+
 ## Next
 
 - A replay viewer for the ghost: scrub your best run and watch it from a free camera.
@@ -109,4 +117,5 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 - Leaderboards shared between players, behind an optional sign-in.
 - More CITY RUSH routes: one per district, generated the same way, using the ropes as well as the pads.
 - Medals per gate and per room, and a stats page that shows your best runs over time.
+- The coach on Training too, and a "what changed" view comparing a run with the coach's last tips.
 - Touch controls for tablets.
