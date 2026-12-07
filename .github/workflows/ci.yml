@@ -1,4 +1,6 @@
-# Type-check, test and build on every push and pull request.
+# Every push and pull request: type-check, the unit suite and a build; then the game played in a real (headless)
+# browser, by the end-to-end suite and by the automated bug hunt. Each job writes its results to the run's summary
+# page, and the hunt's report and screenshots are kept as an artifact.
 name: CI
 
 on:
@@ -8,6 +10,7 @@ on:
 
 jobs:
   check:
+    name: Type-check, unit tests, build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,7 +21,47 @@ jobs:
       - run: npm ci
       - name: Type-check
         run: npm run typecheck
-      - name: Test
+      - name: Unit tests
         run: npm test
       - name: Build
         run: npx vite build
+
+  e2e:
+    name: End-to-end in a browser
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Browser for puppeteer
+        run: npx puppeteer browsers install chrome
+      - name: End-to-end suite
+        run: npm run e2e
+
+  hunt:
+    name: Automated bug hunt
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Browser for puppeteer
+        run: npx puppeteer browsers install chrome
+      - name: Bug hunt
+        run: npm run hunt
+        env:
+          HUNT_SECS: "12"
+      - name: Keep the report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bug-hunt
+          path: shots/hunt
