@@ -6,13 +6,15 @@
 // Run: npm run e2e            (starts its own Vite server on a free port and stops it after)
 //      E2E_ONLY=lab,rush npm run e2e     only those sections
 //      E2E_URL=http://localhost:5173/ npm run e2e     against a server already running
+//      E2E_SERVE=build npm run e2e    against the production build (vite build, then vite preview): what ships, with its
+//                                     Content Security Policy, which the dev server does not carry. CI runs it this way.
 //
 // The page is driven by puppeteer, which sets navigator.webdriver: the game then never takes the real pointer or
 // keyboard locks (src/input/input.ts), so a run never grabs the mouse of the machine it is on. Timings are polled, never
 // slept and hoped: a software-rendered CI browser draws at a fraction of a desktop's frame rate, and a fixed wait that
 // passes on a GPU fails there.
 import puppeteer, { type Browser, type Page } from "puppeteer";
-import { createServer, type ViteDevServer } from "vite";
+import { build, createServer, preview, type PreviewServer, type ViteDevServer } from "vite";
 import { appendFileSync } from "node:fs";
 
 type Check = { section: string; name: string; ok: boolean; detail: string };
@@ -27,13 +29,20 @@ const SECTIONS = ["start", "lab", "training", "therun", "menu", "city", "rush", 
 type G = any;
 
 async function main(): Promise<void> {
-  let server: ViteDevServer | null = null;
+  let server: ViteDevServer | PreviewServer | null = null;
   let url = process.env.E2E_URL;
-  if (!url) {
-    server = await createServer({ server: { port: 0, strictPort: false }, logLevel: "error", clearScreen: false });
-    await server.listen();
+  if (!url && process.env.E2E_SERVE === "build") {
+    console.log("-- building");
+    await build({ logLevel: "error" });
+    server = await preview({ preview: { port: 0 }, logLevel: "error" });
     url = server.resolvedUrls!.local[0];
+  } else if (!url) {
+    const dev = await createServer({ server: { port: 0, strictPort: false }, logLevel: "error", clearScreen: false });
+    await dev.listen();
+    server = dev;
+    url = dev.resolvedUrls!.local[0];
   }
+  console.log(`-- serving ${url}${process.env.E2E_SERVE === "build" ? " (the production build)" : ""}`);
   const browser = await puppeteer.launch({
     headless: true,
     protocolTimeout: 600_000,
@@ -53,7 +62,7 @@ async function main(): Promise<void> {
     }
   } finally {
     await browser.close();
-    await server?.close();
+    await (server as { close(): Promise<void> } | null)?.close();
   }
   report((Date.now() - t0) / 1000);
 }
@@ -73,7 +82,9 @@ async function section(browser: Browser, url: string, name: string): Promise<voi
   }
   page.on("console", (m) => {
     // (the coach section's 401 is its own stand-in refusing a key on purpose)
-    if (m.type() === "error" && !/favicon|404/.test(m.text()) && !(name === "coach" && /status of 401/.test(m.text()))) errors.push(`console: ${m.text()}`);
+    // (the start section's policy checks log the browser's own refusals on purpose)
+    const expected = (name === "coach" && /status of 401/.test(m.text())) || (name === "start" && /Content Security Policy|Refused to/.test(m.text()));
+    if (m.type() === "error" && !/favicon|404/.test(m.text()) && !expected) errors.push(`console: ${m.text()}`);
   });
   const check = (n: string, ok: boolean, detail = "") => results.push({ section: name, name: n, ok, detail });
   const t = new Driver(page);
@@ -144,9 +155,9 @@ class Driver {
     await this.run("window.speedy.input.unlock()");
     await this.until("!!document.querySelector('button')", 5000);
   }
-  /** WORLD_SOLIDS' length: what the collision holds now */
+  /** the boxes in the collision now */
   solids(): Promise<number> {
-    return this.page.evaluate(async () => (await import("/src/core/solids.ts" as string)).WORLD_SOLIDS.length) as Promise<number>;
+    return this.page.evaluate("window.speedy.debug.solids()") as Promise<number>;
   }
 }
 
@@ -159,6 +170,24 @@ const RUN: Record<string, (t: Driver, check: CheckFn) => Promise<void>> = {
     check("the start screen offers the five places", cards.join(",") === "TRAINING,MOVEMENT LAB,THE RUN,CITY RUSH,THE CITY", cards.join(", "));
     const buttons = await t.get(() => [...document.querySelectorAll("button")].map((b) => b.textContent?.trim()));
     for (const b of ["SETTINGS", "LEADERBOARDS", "STATS"]) check(`the start screen has ${b}`, buttons.some((x) => x?.includes(b)));
+    // the production build's Content Security Policy, in force: eval refused, a call to another host refused, an
+    // injected inline script never run (each read off the browser's own violation reports)
+    if (process.env.E2E_SERVE === "build") {
+      // (a string: page code from the test tool is exempt from the policy, and tsx's helpers do not exist in the page;
+      // the string timer and the injected script are run by the page itself, so the policy applies to them)
+      const csp = (await t.run(`new Promise((done) => {
+        const seen = [];
+        document.addEventListener("securitypolicyviolation", (e) => seen.push(e.violatedDirective));
+        setTimeout("window.__evalRan = true", 0);
+        const s = document.createElement("script");
+        s.textContent = "window.__injected = true";
+        document.body.append(s);
+        const report = (fetchRefused) => ({ meta: !!document.querySelector('meta[http-equiv="Content-Security-Policy"]'), evalRefused: !window.__evalRan, fetchRefused, injected: !!window.__injected, seen });
+        fetch("https://example.com/").then(() => setTimeout(() => done(report(false)), 200), () => setTimeout(() => done(report(true)), 200));
+      })`)) as { meta: boolean; evalRefused: boolean; fetchRefused: boolean; injected: boolean; seen: string[] };
+      check("the build carries its Content Security Policy", csp.meta);
+      check("the policy refuses eval, a call to another host, and an injected inline script", csp.evalRefused && csp.fetchRefused && !csp.injected, JSON.stringify(csp));
+    }
   },
 
   async lab(t, check) {

@@ -1,0 +1,21 @@
+# Dependency updates: npm packages and the GitHub Actions the workflows use, checked weekly. Minor and patch updates
+# come grouped into one pull request each, so a week's routine bumps are one review; majors come one at a time. Every
+# update runs the full CI (type-check, unit tests, the end-to-end suite on the production build, the bug hunt) before
+# it can be merged.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      routine:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

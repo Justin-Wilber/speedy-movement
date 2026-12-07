@@ -239,6 +239,12 @@ export class Game {
   /** the last finished race's report, for the coach */
   private lastRun: RunReport | null = null;
 
+  /** read-only numbers for the test tools, which cannot import the game's modules from a production build */
+  readonly debug = {
+    /** the boxes in the collision now */
+    solids: (): number => WORLD_SOLIDS.length,
+  };
+
   /** the number of the latest choice made in the menu */
   private goAsk = 0;
 

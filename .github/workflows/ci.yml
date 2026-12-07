@@ -1,5 +1,5 @@
-# Every push and pull request: type-check, the unit suite and a build; then the game played in a real (headless)
-# browser, by the end-to-end suite and by the automated bug hunt. Each job writes its results to the run's summary
+# Every push and pull request: a dependency audit, the type-check, the unit suite and a build; then the game played in
+# a real (headless) browser, by the end-to-end suite (on the production build) and by the automated bug hunt. Each job writes its results to the run's summary
 # page, and the hunt's report and screenshots are kept as an artifact.
 name: CI
 
@@ -19,6 +19,9 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Dependency audit
+        # the packages the shipped page carries: a known high or critical advisory fails the build
+        run: npm audit --omit=dev --audit-level=high
       - name: Type-check
         run: npm run typecheck
       - name: Unit tests
@@ -43,6 +46,8 @@ jobs:
       - name: End-to-end suite
         run: npm run e2e
         env:
+          # against the production build: what ships, with its Content Security Policy
+          E2E_SERVE: build
           # the runners have no GPU: WebGL in software, and Chrome's shared memory off /dev/shm
           CHROME_ARGS: "--use-angle=swiftshader --disable-dev-shm-usage"
           E2E_VERBOSE: "1"
