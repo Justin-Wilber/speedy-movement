@@ -194,10 +194,12 @@ export class Menu {
     }
     const keyBox = el("input", { type: "password", placeholder: "sk-ant-...", autocomplete: "off", spellcheck: "false", class: "coach-key" }) as HTMLInputElement;
     keyBox.value = savedKey();
-    const keyRow = el("div", { class: "coach-keyrow" }, el("label", { text: "Your Anthropic API key" }), keyBox, button("FORGET KEY", () => {
+    // (a form, so the browser treats the key as a password field it can manage; submitting it does nothing)
+    const keyRow = el("form", { class: "coach-keyrow" }, el("label", { text: "Your Anthropic API key" }), keyBox, button("FORGET KEY", () => {
       saveKey("");
       keyBox.value = "";
     }, "btn small"));
+    keyRow.addEventListener("submit", (e) => e.preventDefault());
     const note = el("p", { class: "small", text: "Kept only in this browser and sent only to Anthropic's API, from this page. Each question is one request on your account." });
     const out = el("div", { class: "coach-out" });
     const sent = el("details", { class: "coach-sent" }, el("summary", { text: "What gets sent" }), el("pre", { text: JSON.stringify(run, null, 2) }));

@@ -12,6 +12,7 @@ All notable changes. Versions follow semantic versioning.
 - An automated bug hunt (`npm run hunt`): a seeded random player and an in-page watchdog, with a GPU leak check
 - CI runs the unit tests, the end-to-end suite and the bug hunt on every push, each reporting on the run's summary
 - The page has an icon (the bug hunt's first find: every load logged a 404 for it)
+- The HUD no longer draws through the menu's pages
 
 ## 1.2.0 (2026-12-05)
 
