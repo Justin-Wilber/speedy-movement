@@ -18,6 +18,8 @@ import { appendFileSync } from "node:fs";
 type Check = { section: string; name: string; ok: boolean; detail: string };
 const results: Check[] = [];
 const ONLY = (process.env.E2E_ONLY ?? "").split(",").filter(Boolean);
+/** the longest a section may take: the city downloads in two of them, and CI's browsers draw in software */
+const SECTION_LIMIT_S = Number(process.env.E2E_SECTION_LIMIT ?? 300);
 const SECTIONS = ["start", "lab", "training", "therun", "menu", "city", "rush", "coach", "lifecycle"];
 
 /** a little of the game's own state, read in the page (the Game is window.speedy; its private fields are read as data) */
@@ -36,13 +38,18 @@ async function main(): Promise<void> {
     headless: true,
     protocolTimeout: 600_000,
     // --no-sandbox: CI's Linux runners refuse Chrome's sandbox; the swiftshader flag lets WebGL fall back to software there
-    args: ["--no-sandbox", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--window-size=1280,720"],
+    // CHROME_ARGS adds flags: "--use-angle=swiftshader" draws in software on any machine, as CI's runners do
+    args: ["--no-sandbox", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--window-size=1280,720", ...(process.env.CHROME_ARGS ?? "").split(" ").filter(Boolean)],
   });
   const t0 = Date.now();
   try {
     for (const name of SECTIONS) {
       if (ONLY.length && !ONLY.includes(name)) continue;
+      const s0 = Date.now();
+      console.log(`-- ${name}`);
       await section(browser, url, name);
+      const mine = results.filter((r) => r.section === name);
+      console.log(`   ${mine.filter((r) => r.ok).length} of ${mine.length} pass, ${((Date.now() - s0) / 1000).toFixed(0)} s${mine.some((r) => !r.ok) ? `: FAIL ${mine.filter((r) => !r.ok).map((r) => r.name).join("; ")}` : ""}`);
     }
   } finally {
     await browser.close();
@@ -68,7 +75,14 @@ async function section(browser: Browser, url: string, name: string): Promise<voi
   try {
     await page.goto(url, { waitUntil: "networkidle2" });
     await page.waitForFunction(() => (window as G).speedy, { timeout: 30_000 });
-    await RUN[name](t, check);
+    // a section that hangs fails with a reason instead of holding the run until CI kills it
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(`over the ${SECTION_LIMIT_S} s limit`)), SECTION_LIMIT_S * 1000)));
+    try {
+      await Promise.race([RUN[name](t, check), limit]);
+    } finally {
+      clearTimeout(timer);
+    }
   } catch (e) {
     check("section ran to its end", false, (e as Error).message.split("\n")[0]);
   }

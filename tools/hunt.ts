@@ -99,7 +99,7 @@ async function main(): Promise<void> {
     url = server.resolvedUrls!.local[0];
   }
   mkdirSync(OUT, { recursive: true });
-  const browser = await puppeteer.launch({ headless: true, protocolTimeout: 600_000, args: ["--no-sandbox", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--window-size=1280,720"] });
+  const browser = await puppeteer.launch({ headless: true, protocolTimeout: 600_000, args: ["--no-sandbox", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader", "--window-size=1280,720", ...(process.env.CHROME_ARGS ?? "").split(" ").filter(Boolean)] });
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
   page.setDefaultTimeout(0);
@@ -129,6 +129,7 @@ async function main(): Promise<void> {
     await page.waitForFunction(`window.speedy.region && (${JSON.stringify(name)} === "city" || ${JSON.stringify(name)} === "rush" ? window.speedy.region.id === "city" : window.speedy.region.id === "lab")`, { timeout: 180_000 });
     await page.evaluate("new Promise((r) => setTimeout(r, 500))");
     await page.evaluate("window.__hunt.loading = false");
+    console.log(`-- ${name} (visit ${visit})`);
     await play(page, rand, SECS);
     await page.screenshot({ path: `${OUT}/${name}-${visit}.png` });
     const m = (await page.evaluate(`(() => { const i = window.speedy.renderer.gl.info; return { textures: i.memory.textures, geometries: i.memory.geometries, programs: i.programs ? i.programs.length : 0, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null }; })()`)) as Omit<(typeof memory)[0], "place" | "visit">;
