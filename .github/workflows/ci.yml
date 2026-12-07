@@ -30,7 +30,7 @@ jobs:
     name: End-to-end in a browser
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,12 +42,16 @@ jobs:
         run: npx puppeteer browsers install chrome
       - name: End-to-end suite
         run: npm run e2e
+        env:
+          # the runners have no GPU: WebGL in software, and Chrome's shared memory off /dev/shm
+          CHROME_ARGS: "--use-angle=swiftshader --disable-dev-shm-usage"
+          E2E_VERBOSE: "1"
 
   hunt:
     name: Automated bug hunt
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,6 +65,8 @@ jobs:
         run: npm run hunt
         env:
           HUNT_SECS: "12"
+          CHROME_ARGS: "--use-angle=swiftshader --disable-dev-shm-usage"
+          E2E_VERBOSE: "1"
       - name: Keep the report and screenshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -66,6 +66,11 @@ async function section(browser: Browser, url: string, name: string): Promise<voi
   page.setDefaultTimeout(0);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`pageerror: ${(e as Error).message}`));
+  // E2E_VERBOSE=1 (set in CI): every console line and page error, live, so a log shows what the page was doing
+  if (process.env.E2E_VERBOSE) {
+    page.on("console", (m) => console.log(`   [page ${m.type()}] ${m.text().slice(0, 300)}`));
+    page.on("pageerror", (e) => console.log(`   [page error] ${(e as Error).message.slice(0, 300)}`));
+  }
   page.on("console", (m) => {
     // (the coach section's 401 is its own stand-in refusing a key on purpose)
     if (m.type() === "error" && !/favicon|404/.test(m.text()) && !(name === "coach" && /status of 401/.test(m.text()))) errors.push(`console: ${m.text()}`);
@@ -73,8 +78,9 @@ async function section(browser: Browser, url: string, name: string): Promise<voi
   const check = (n: string, ok: boolean, detail = "") => results.push({ section: name, name: n, ok, detail });
   const t = new Driver(page);
   try {
-    await page.goto(url, { waitUntil: "networkidle2" });
-    await page.waitForFunction(() => (window as G).speedy, { timeout: 30_000 });
+    // "load", not network idle: a dev server's open sockets can keep a page from ever looking idle
+    await page.goto(url, { waitUntil: "load", timeout: 90_000 });
+    await page.waitForFunction(() => (window as G).speedy, { timeout: 60_000 });
     // a section that hangs fails with a reason instead of holding the run until CI kills it
     let timer: ReturnType<typeof setTimeout> | undefined;
     const limit = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(`over the ${SECTION_LIMIT_S} s limit`)), SECTION_LIMIT_S * 1000)));

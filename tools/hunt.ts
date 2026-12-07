@@ -114,8 +114,11 @@ async function main(): Promise<void> {
     if (r.status() >= 400) outside.push({ place: await place(), kind: `HTTP ${r.status()}`, detail: r.url().replace(url!, "/"), count: 1, fail: true });
   });
   page.on("requestfailed", async (r) => outside.push({ place: await place(), kind: "request failed", detail: r.url().replace(url!, "/"), count: 1, fail: true }));
-  await page.goto(url, { waitUntil: "networkidle2" });
-  await page.waitForFunction("window.speedy", { timeout: 30_000 });
+  if (process.env.E2E_VERBOSE) page.on("console", (m) => console.log(`   [page ${m.type()}] ${m.text().slice(0, 300)}`));
+  console.log(`-- loading ${url}`);
+  await page.goto(url, { waitUntil: "load", timeout: 90_000 });
+  await page.waitForFunction("window.speedy", { timeout: 60_000 });
+  console.log("-- page ready");
   await page.evaluate(WATCHDOG);
 
   const rand = rng(SEED);
