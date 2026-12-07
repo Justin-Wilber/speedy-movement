@@ -55,6 +55,7 @@ expect(sim.p.pos.y).toBeCloseTo(2.0, 4);                // and puts you on top
 
 ```bash
 npm run e2e                      # every section, on its own Vite server
+CHROME_ARGS=--use-angle=swiftshader npm run e2e   # drawn in software, as on CI's runners
 E2E_ONLY=lab,rush npm run e2e    # only those sections
 E2E_URL=http://localhost:5173/ npm run e2e   # against a server already running
 ```
@@ -95,7 +96,7 @@ watchdog in the page records:
 | a body far below the world that was not put back | yes |
 | a horizontal speed over 90 m/s (no move reaches it) | yes |
 | a frame over 1 s outside a download, on a GPU | yes |
-| the second tour ending with more GPU textures or geometries than the first (a leak) | yes |
+| the second tour ending with more GPU textures or geometries than the first (a leak; each place is drawn whole, culling off, before it is counted, so the count is what is allocated rather than what the random walk happened to look at) | yes |
 | a frame over 250 ms | no, a note |
 | on the ground, running, and not moved for 8 s (trapped, or a wall) | no, a note |
 

@@ -27,8 +27,8 @@ const OUT = process.env.HUNT_OUT ?? "shots/hunt";
 // second must end holding the same. A place rebuilt instead of kept adds its whole set each time it comes round.
 const TOUR = (process.env.HUNT_PLACES ?? "lab,training,therun,city,rush").split(",");
 const PLACES = [...TOUR, ...TOUR];
-/** what a second tour may add: the few things a random walk first looks at on its second time round */
-const LEAK_SLACK = 10;
+/** what a second tour may add: nothing, since each visit's whole place is drawn before it is counted (see below) */
+const LEAK_SLACK = 0;
 const MENU_ID: Record<string, string> = { lab: "lab", training: "training", therun: "therun", city: "city", rush: "rush" };
 
 type Fault = { place: string; kind: string; detail: string; count: number; fail: boolean };
@@ -132,6 +132,10 @@ async function main(): Promise<void> {
     console.log(`-- ${name} (visit ${visit})`);
     await play(page, rand, SECS);
     await page.screenshot({ path: `${OUT}/${name}-${visit}.png` });
+    // three.js uploads a mesh on its first draw, so what the GPU holds depends on where the random walk looked. One
+    // draw of the whole place with culling off uploads everything it has, so the counts below say what is allocated,
+    // not what was seen (without it, a slow software-drawn first tour saw less of the city and the second "leaked").
+    await page.evaluate(`(() => { const W = window.speedy; const off = []; W.scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; off.push(o); } }); W.renderer.gl.render(W.scene, W.camera); for (const o of off) o.frustumCulled = true; })()`);
     const m = (await page.evaluate(`(() => { const i = window.speedy.renderer.gl.info; return { textures: i.memory.textures, geometries: i.memory.geometries, programs: i.programs ? i.programs.length : 0, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null }; })()`)) as Omit<(typeof memory)[0], "place" | "visit">;
     memory.push({ place: name, visit, ...m });
     console.log(`${name} (visit ${visit}): ${SECS} s played, textures ${m.textures}, geometries ${m.geometries}, programs ${m.programs}`);
