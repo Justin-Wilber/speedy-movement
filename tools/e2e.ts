@@ -141,8 +141,13 @@ class Driver {
   }
   /** hold a key until a condition holds (or `ms` runs out), then let go */
   async holdUntil(key: Parameters<Page["keyboard"]["down"]>[0], src: string, ms = 10_000): Promise<boolean> {
+    // The budget is in game time, not the clock's: the game steps at most 0.1 s a frame, so a software-rendered CI
+    // browser at a few frames a second plays slower than real time, and a walk that takes 4 s of play took over 10 s
+    // there (a check failed on a dependency update that had nothing to do with it). Two minutes of real time backstop.
+    const start = (await this.page.evaluate("window.speedy.now")) as number;
     await this.page.keyboard.down(key);
-    const ok = await this.until(src, ms);
+    await this.until(`(${src}) || window.speedy.now > ${start + ms / 1000}`, 120_000);
+    const ok = (await this.page.evaluate(src)) as boolean;
     await this.page.keyboard.up(key);
     return ok;
   }
