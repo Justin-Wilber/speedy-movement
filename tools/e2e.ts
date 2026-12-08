@@ -306,6 +306,13 @@ const RUN: Record<string, (t: Driver, check: CheckFn) => Promise<void>> = {
     check("the finish card comes up", await t.until(`!!${hud}?.finished`, 3000));
     const board = await t.get(() => JSON.parse(localStorage.getItem("speedy.board.rush") ?? "[]") as Array<{ time: number }>);
     check("the finish goes onto the CITY RUSH leaderboard", board.length === 1 && board[0].time > 0, JSON.stringify(board).slice(0, 80));
+    // and into the history, which the Progress page charts
+    const history = await t.get(() => JSON.parse(localStorage.getItem("speedy.history.rush") ?? "[]") as Array<{ time: number }>);
+    check("the finish goes into the CITY RUSH history", history.length === 1 && history[0].time === board[0].time);
+    await t.menu();
+    await t.click("PROGRESS");
+    const card = await t.until("[...document.querySelectorAll('.progress-card')].some((c) => /CITY RUSH/.test(c.textContent) && c.querySelector('svg.chart circle') && /ATTEMPTS1/.test(c.textContent.replace(/\\s/g, '')))", 3000);
+    check("the Progress page charts it, one attempt on CITY RUSH", card, await t.get(() => [...document.querySelectorAll(".progress-card")].map((c) => c.textContent?.slice(0, 40)).join(" | ")));
   },
 
   async coach(t, check) {

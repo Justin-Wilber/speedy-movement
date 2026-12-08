@@ -11,6 +11,8 @@ import { fmt } from "./hud";
 import { savedKey, saveKey, type RunReport } from "../coach/report";
 import type { CoachAdvice } from "../coach/coach";
 import { copyText } from "./support";
+import { readHistory, summarize } from "../world/course/history";
+import { progressChart } from "./chart";
 
 /** somewhere the menu can send you */
 export interface Place {
@@ -66,7 +68,7 @@ export class Menu {
   /** a refusal or a hint under the buttons (the browser would not give the mouse) */
   private hint: HTMLDivElement;
   private body: HTMLDivElement;
-  private where: "start" | "pause" | "settings" | "boards" | "stats" | "coach" = "start";
+  private where: "start" | "pause" | "settings" | "boards" | "stats" | "coach" | "progress" = "start";
   private tab = "mouse";
 
   constructor(
@@ -115,6 +117,7 @@ export class Menu {
     }
     const row = el("div", { class: "row" });
     row.append(button("LEADERBOARDS", () => this.showBoards()));
+    row.append(button("PROGRESS", () => this.showProgress()));
     row.append(button("STATS", () => this.showStats()));
     row.append(button("COACH", () => this.showCoach()));
     row.append(button("SETTINGS", () => this.showSettings()));
@@ -137,6 +140,7 @@ export class Menu {
     list.append(el("h3", { text: "GO TO" }));
     for (const p of this.places) list.append(button(p.name, () => this.hooks.go(p.id)));
     list.append(button("LEADERBOARDS", () => this.showBoards()));
+    list.append(button("PROGRESS", () => this.showProgress()));
     list.append(button("STATS", () => this.showStats()));
     list.append(button("COACH", () => this.showCoach()));
     list.append(button("SETTINGS", () => this.showSettings()));
@@ -154,6 +158,32 @@ export class Menu {
   private back(): void {
     if (this.returnTo === "pause") this.showPause(this.pauseInCourse);
     else this.showStart();
+  }
+
+  /**
+   * Progress: every finish on each course, charted oldest to newest with the best-so-far line over them, and four
+   * numbers: attempts, the best, a typical run now (the median of the last ten), and how much faster that is than a
+   * typical run at the start (the median of the first ten), once there are twenty finishes to compare.
+   */
+  showProgress(): void {
+    this.where = "progress";
+    const ACCENT: Record<string, string> = { therun: "#2ee6ff", training: "#7ddc8a", rush: "#ffb020" };
+    const wrap = el("div", { class: "progress" });
+    for (const b of leaderboards()) {
+      const p = summarize(readHistory(b.id));
+      const card = el("div", { class: "progress-card" }, el("h3", { text: b.title }));
+      if (!p.attempts) {
+        card.append(el("p", { class: "empty", text: "No finishes yet." }));
+      } else {
+        const tile = (label: string, value: string) => el("div", { class: "tile" }, el("span", { text: label }), el("b", { text: value }));
+        const better = p.improvement === null ? "after 20 runs" : `${p.improvement >= 0 ? "" : "+"}${Math.abs(p.improvement * 100).toFixed(0)}% ${p.improvement >= 0 ? "faster" : "slower"}`;
+        card.append(el("div", { class: "tiles" }, tile("ATTEMPTS", String(p.attempts)), tile("BEST", fmt(p.best!)), tile("TYPICAL NOW", fmt(p.recentMedian!)), tile("VS YOUR FIRST 10", better)));
+        card.append(progressChart(p.series, `${b.title}: ${p.attempts} finishes, best ${fmt(p.best!)}`, ACCENT[b.id] ?? "#2ee6ff"));
+      }
+      wrap.append(card);
+    }
+    const done = button("BACK", () => this.back(), "btn primary");
+    this.setBody(el("div", { class: "title small" }, el("h1", { text: "PROGRESS" }), el("p", { text: "Every finish on each course, kept in this browser. The bright line is your best so far." })), wrap, el("div", { class: "row" }, done));
   }
 
   /** each course's ten fastest finishes in this browser, with the rank each earned and the day it was set */
@@ -380,7 +410,7 @@ export class Menu {
     if (up || down) list[this.focusIndex].focus();
     if (press) (document.activeElement as HTMLElement | null)?.click();
     if (back) {
-      if (this.where === "settings" || this.where === "boards" || this.where === "stats" || this.where === "coach") this.back();
+      if (this.where === "settings" || this.where === "boards" || this.where === "stats" || this.where === "coach" || this.where === "progress") this.back();
       else if (this.where === "pause") this.hooks.play();
     }
   }

@@ -436,3 +436,76 @@ h3 {
   font: 12px/1.45 monospace;
   pointer-events: none;
 }
+
+/* the Progress page: a card per course, its numbers as tiles, its chart */
+.progress {
+  display: grid;
+  gap: 14px;
+  width: min(640px, 100%);
+}
+
+.progress-card {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--plate);
+}
+
+.progress-card h3 {
+  margin: 0 0 8px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.tile span {
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.tile b {
+  font-size: 18px;
+}
+
+.chart {
+  width: 100%;
+  height: auto;
+}
+
+.chart-grid {
+  stroke: rgba(255, 255, 255, 0.1);
+}
+
+.chart-tick {
+  fill: var(--dim);
+  font-size: 11px;
+}
+
+.chart-all {
+  fill: none;
+  stroke-width: 1;
+  opacity: 0.35;
+}
+
+.chart-dot {
+  opacity: 0.7;
+}
+
+.chart-best {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2.5;
+}

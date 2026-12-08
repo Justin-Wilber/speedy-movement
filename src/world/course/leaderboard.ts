@@ -5,6 +5,8 @@
 // function (insertTime) so the tests can hold its ordering and its cut without a browser; storage is a thin, guarded
 // wrapper round it, because a private window or blocked site data must cost the board, never the game.
 
+import { recordAttempt } from "./history";
+
 /** one finish on a board */
 export interface BoardEntry {
   /** seconds, start line to finish line */
@@ -45,6 +47,8 @@ export function readBoard(id: string): BoardEntry[] {
 /** record a finish on its course's board; where it landed (1-based), or null if it missed the top ten */
 export function recordTime(id: string, time: number, rank: string, now = new Date()): { board: BoardEntry[]; place: number | null } {
   const result = insertTime(readBoard(id), { time, rank, date: now.toISOString().slice(0, 10) });
+  // every finish also goes into the course's history, which the Progress page charts
+  recordAttempt(id, time, now.getTime());
   try {
     localStorage.setItem(KEY + id, JSON.stringify(result.board));
   } catch {
