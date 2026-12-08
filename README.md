@@ -291,8 +291,38 @@ description of it, and the model is told to rest every tip on something in it.
 
 ### The stack
 
-TypeScript (strict) and three.js r170, bundled by Vite. No game engine, no physics library, no runtime dependency but
-three.js. Tests run in Node with Vitest against the same modules the page uses.
+TypeScript (strict) and three.js r170, bundled by Vite. No game engine and no physics library: three.js is the only
+library in the first download. The AI coach's two (Anthropic's SDK and Zod) load only when the coach is asked, and a
+CI budget keeps them out of the first download. Tests run in Node with Vitest against the same modules the page uses.
+
+How the running game fits together:
+
+```mermaid
+flowchart LR
+  subgraph Browser["The page (static, no server)"]
+    Input["Input<br/>keyboard, mouse, controller"] --> Player["Player controller<br/>pure update(dt, input)"]
+    Player <--> Grid["Collision grid<br/>145,029 boxes"]
+    Player --> Places["Places<br/>Lab, City"]
+    Places --> Races["Races<br/>Training, THE RUN, CITY RUSH"]
+    Races --> Records["Leaderboards, history,<br/>ghosts, career stats"]
+    Player --> View["Renderer, HUD, audio"]
+    Errors["Error log and<br/>frame-time stats"] --> Report["Redacted diagnostics"]
+    Records --> Coach["AI coach"]
+  end
+  Records <--> Storage[("localStorage")]
+  Coach -- "the player's own key,<br/>on request only" --> API["Anthropic API"]
+```
+
+How a change reaches `main`:
+
+```mermaid
+flowchart LR
+  Push["push or<br/>pull request"] --> Check["Audit, type-check,<br/>unit tests, build,<br/>performance budgets"]
+  Check --> E2E["End-to-end on the<br/>production build:<br/>CSP, flows, coach,<br/>diagnostics, WCAG audit"]
+  Check --> Hunt["Bug hunt:<br/>seeded random play,<br/>watchdog, leak check"]
+  Push --> CodeQL["CodeQL<br/>security scan"]
+  Bot["Dependabot<br/>(weekly)"] --> Push
+```
 
 ### The controller
 
