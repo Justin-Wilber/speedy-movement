@@ -52,10 +52,21 @@ export const DEFAULTS: Settings = {
 
 const KEY = "speedy.settings.v1";
 
+/**
+ * The settings a first visit starts with: the defaults, except that a system set to reduce motion (an accessibility
+ * setting in every major OS) starts with the camera's bob, roll and kick at their minimum. Only the first visit: once
+ * the player has saved settings, their choice stands.
+ */
+export function firstVisitSettings(reduceMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches): Settings {
+  const s = structuredClone(DEFAULTS);
+  if (reduceMotion) s.cameraMotion = "minimal";
+  return s;
+}
+
 export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return structuredClone(DEFAULTS);
+    if (!raw) return firstVisitSettings();
     const saved = JSON.parse(raw) as Partial<Settings>;
     // a field added since the save takes its default; a field that no longer exists is dropped
     const out = structuredClone(DEFAULTS);

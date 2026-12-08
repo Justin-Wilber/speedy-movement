@@ -15,14 +15,15 @@
 // passes on a GPU fails there.
 import puppeteer, { type Browser, type Page } from "puppeteer";
 import { build, createServer, preview, type PreviewServer, type ViteDevServer } from "vite";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
 type Check = { section: string; name: string; ok: boolean; detail: string };
 const results: Check[] = [];
 const ONLY = (process.env.E2E_ONLY ?? "").split(",").filter(Boolean);
 /** the longest a section may take: the city downloads in two of them, and CI's browsers draw in software */
 const SECTION_LIMIT_S = Number(process.env.E2E_SECTION_LIMIT ?? 300);
-const SECTIONS = ["start", "lab", "training", "therun", "menu", "city", "rush", "coach", "support", "lifecycle"];
+const SECTIONS = ["start", "lab", "training", "therun", "menu", "city", "rush", "coach", "support", "a11y", "lifecycle"];
 
 /** a little of the game's own state, read in the page (the Game is window.speedy; its private fields are read as data) */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -383,6 +384,45 @@ const RUN: Record<string, (t: Driver, check: CheckFn) => Promise<void>> = {
     check("F3 shows the performance overlay with live numbers", await t.until("/FPS [0-9]+/.test(document.querySelector('.perf-overlay')?.textContent ?? '') && !document.querySelector('.perf-overlay').hidden", 3000), await t.get(() => document.querySelector(".perf-overlay")?.textContent?.split(String.fromCharCode(10))[0] ?? ""));
     await t.press("F3");
     check("F3 again hides it", await t.get(() => !!(document.querySelector(".perf-overlay") as HTMLElement | null)?.hidden));
+  },
+
+  async a11y(t, check) {
+    // Every menu page audited by axe-core against WCAG 2.1 A and AA. A serious or critical violation fails, named with
+    // its rule and the elements it hit. The audit script is put into the page by the test tool, so the page's own
+    // Content Security Policy is bypassed for this one section (it still holds everywhere else).
+    await t.page.setBypassCSP(true);
+    // and a system that asks for reduced motion: a first visit must start with the camera's motion at its minimum
+    await t.page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    // (a first visit: the first load already saved its settings)
+    await t.run("localStorage.clear()");
+    await t.page.reload({ waitUntil: "load" });
+    await t.page.waitForFunction(() => (window as G).speedy, { timeout: 60_000 });
+    check("a system set to reduce motion starts with minimal camera motion", (await t.run(`${S}.settings.cameraMotion`)) === "minimal");
+    const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+    await t.page.addScriptTag({ content: axe });
+    const violations = async () =>
+      (await t.run(`axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] }, resultTypes: ["violations"] }).then((r) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id + " (" + v.nodes.length + ": " + v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(", ") + ")"))`)) as string[];
+    const audit = async (page: string) => {
+      const found = await violations();
+      check(`${page}: no serious WCAG 2.1 AA violations`, found.length === 0, found.join("; ").slice(0, 400));
+    };
+    // first, that the audit sees anything at all: a button with no name planted on the page must be caught
+    await t.run(`(() => { const b = document.createElement("button"); b.id = "planted"; document.body.append(b); })()`);
+    const planted = await violations();
+    await t.run(`document.getElementById("planted").remove()`);
+    check("the audit catches a planted fault (a button with no name)", planted.some((v) => v.startsWith("button-name")), planted.join("; ").slice(0, 200));
+    await audit("start screen");
+    for (const [label, page] of [["SETTINGS", "settings"], ["LEADERBOARDS", "leaderboards"], ["PROGRESS", "progress"], ["STATS", "stats"], ["COACH", "coach"]]) {
+      await t.click(label);
+      await t.frames(2);
+      await audit(page);
+      await t.click("BACK");
+      await t.frames(2);
+    }
+    await t.click("MOVEMENT LAB");
+    await t.until(`${S}.region?.id === "lab"`);
+    await t.menu();
+    await audit("pause menu");
   },
 
   async lifecycle(t, check) {
