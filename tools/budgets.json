@@ -1,0 +1,11 @@
+{
+  "_note": "Performance budgets for the shipped build, checked by tools/budget.ts after every CI build. Sizes are what a player downloads (gzip for script and CSS, as served compressed; raw for the city, a binary file). The entry budget is what stands between opening the page and the start screen: about 8% over its size on 2026-12-07, so a real regression fails while ordinary growth does not. lazy lists the code that must never be in the entry chunk, each by a string only it contains: the coach's API client and schema library load on the first question, and a change that pulls them in statically would add ~120 KB to every first visit. Raise a budget only with the reason in the commit.",
+  "entryGzipKB": 205,
+  "cssGzipKB": 3,
+  "lazyChunksGzipKB": 140,
+  "cityKB": 3500,
+  "lazy": {
+    "the Anthropic SDK": "anthropic-dangerous-direct-browser-access",
+    "the schema library (zod)": "ZodError"
+  }
+}

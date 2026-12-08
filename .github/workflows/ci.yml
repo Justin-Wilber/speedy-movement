@@ -28,6 +28,9 @@ jobs:
         run: npm test
       - name: Build
         run: npx vite build
+      - name: Performance budgets
+        # what a player downloads, against tools/budgets.json; the coach's code must stay out of the first download
+        run: npm run budget
 
   e2e:
     name: End-to-end in a browser
