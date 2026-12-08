@@ -120,6 +120,12 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M62 | 2026-12-07 | Progress page: every finish charted |
 | M63 | 2026-12-07 | Performance budgets in CI |
 
+## v1.5.0 (2026-12-07)
+
+| # | Date | Milestone |
+| --- | --- | --- |
+| M64 | 2026-12-07 | Accessibility: automated WCAG audit of every menu page, reduced motion honoured |
+
 ## Next
 
 - A replay viewer for the ghost: scrub your best run and watch it from a free camera.

@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow semantic versioning.
 
+## 1.5.0 (2026-12-07)
+
+- Accessibility: an automated WCAG 2.1 AA audit (axe-core) of every menu page in the end-to-end suite, proven by a
+  planted fault; a system set to reduce motion starts with minimal camera motion
+
 ## 1.4.0 (2026-12-07)
 
 - Security: a Content Security Policy on the shipped page, proven in force by the end-to-end suite on the production

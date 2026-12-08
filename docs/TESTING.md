@@ -38,6 +38,7 @@ expect(sim.p.pos.y).toBeCloseTo(2.0, 4);                // and puts you on top
 | `courses.test.ts` | training's JUMP and DOUBLE JUMP rooms pass with their move and not without; THE RUN's vent takes a slide and not a standing body; training waits on its first room |
 | `leaderboard.test.ts` | a finish goes in time order and says where it landed; the board keeps ten; a tie goes below the earlier time |
 | `rush.test.ts` | CITY RUSH's route: each gate's jump pad, ridden by the real controller against the full city's 145,029 boxes, lands you inside the gate; the start has room to stand |
+| `firstvisit.test.ts` | a first visit honours reduced motion with minimal camera motion; otherwise the defaults |
 | `config.test.ts` | every config file meets the shared rules (a _note, notes as strings, numbers finite) and its schema; eight faults a hand-edit could make are each refused |
 | `diagnostics.test.ts` | frame-time percentiles (a hitch the average hides), the error log, and redaction of credentials by field name and by look |
 | `history.test.ts` | every finish kept in order and cut; the best so far; a typical run as a median; the improvement only from twenty finishes |
@@ -75,6 +76,7 @@ and fresh browser storage, so none leans on another's leftovers.
 | `menu` | a setting applies and is saved; Back returns where you came from; the leaderboards and stats pages |
 | `city` | the city downloads, all 145,029 boxes mount, a district drop lands, and it plays |
 | `rush` | CITY RUSH run gate to gate, the finish card, the time on its leaderboard and in its history, and the Progress page's chart of it |
+| `a11y` | axe-core audits every menu page against WCAG 2.1 A and AA (after first catching a planted nameless button); a system set to reduce motion starts with minimal camera motion |
 | `support` | a real uncaught error raises the notice; the diagnostics carry the build, GPU, place, error and frame times, and not a planted API key; F3's overlay |
 | `coach` | with Anthropic's API stood in for in the browser: the coach before a race; after one, the report shown, the request sent (model, schema, fallback, the run's splits, the key's header), three tips shown, the same run not asked twice, a refused key explained |
 | `lifecycle` | a later choice wins over a city still downloading; the lab's collision and GPU memory unchanged after trips to the city; MOVEMENT LAB leaves a course |

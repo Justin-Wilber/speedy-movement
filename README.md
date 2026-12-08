@@ -34,7 +34,8 @@ then tuned into its own faster profile, and it is covered by a headless test sui
   every push: unit tests of the physics, an end-to-end suite that plays the production build in a real browser, and an
   automated bug hunt that plays every place looking for faults nobody wrote a check for.
 - **Run like a product:** a Content Security Policy proven in force by the tests, CodeQL scanning, Dependabot and a
-  dependency audit; every config file checked against a schema; performance budgets on what a player downloads; and,
+  dependency audit; an automated WCAG 2.1 AA audit of every menu page; every config file checked against a schema;
+  performance budgets on what a player downloads; and,
   for when something breaks, an error notice with a copyable, redacted diagnostics report and an F3 performance overlay.
 
 > Want to see the full, enhanced version running without installing anything? Ask Justin W.
@@ -361,6 +362,14 @@ The page is static, with no server and no accounts; everything it keeps stays in
 - **Supply chain:** CI fails on any known high or critical advisory in the shipped packages, Dependabot proposes
   updates weekly, and GitHub CodeQL scans the code on every push.
 
+### Accessibility
+
+Every menu page (start, settings, leaderboards, progress, stats, coach, pause) is audited by axe-core against WCAG 2.1
+A and AA in the end-to-end suite on every push, and a serious or critical violation fails the build. The audit first
+has to catch a fault planted for it, so a passing audit means something. The menus are native buttons and inputs,
+usable by keyboard with a visible focus ring, and a system set to reduce motion starts the game with the camera's
+bob, roll and kick at their minimum.
+
 ### Config contracts
 
 Every number the game plays by lives in `src/config/*.json`, and a typo there would compile, load, and play wrong. So
@@ -416,8 +425,8 @@ city, lands inside its gate.
 **End-to-end.** `tools/e2e.ts` serves the game (in CI, the production build) and plays it in headless Chrome, one
 section per place: the start screen and its Content Security Policy, every move on its real key, Training's rooms,
 THE RUN's clock, the menus and saved settings, the city's download, CITY RUSH run gate to gate onto its leaderboard and
-the Progress chart, the AI coach against a stand-in for Anthropic's API that checks what the page sends, and the error
-notice and redacted diagnostics after a real uncaught error. It also guards the faults past bug hunts
+the Progress chart, the AI coach against a stand-in for Anthropic's API that checks what the page sends, the error
+notice and redacted diagnostics after a real uncaught error, and an accessibility audit of every menu page. It also guards the faults past bug hunts
 found (a GPU leak on every return to the lab, a slow download overriding a later choice), and each of those checks was
 proven by putting its bug back and watching it fail. Waits are polled, never slept, so it passes the same on a
 desktop GPU and in CI's software-rendered browser.
