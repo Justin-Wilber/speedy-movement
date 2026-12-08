@@ -26,6 +26,8 @@ import type { Courses } from "../world/course/courses";
 import { Audio } from "../audio/audio";
 import { Stats, statRows } from "./stats";
 import { buildReport, type RunReport } from "../coach/report";
+import { diagnostics, ErrorLog, FrameStats } from "./diagnostics";
+import { PerfOverlay, showErrorNotice } from "../ui/support";
 import { padLabel } from "../input/gamepad";
 import { setBinds } from "../input/input";
 
@@ -98,6 +100,7 @@ export class Game {
         restart: () => this.restart(),
         stats: () => statRows(this.stats.data),
         lastRun: () => this.lastRun,
+        diagnostics: () => this.diagnostics(),
       },
       this.settings,
     );
@@ -106,12 +109,16 @@ export class Game {
       else if (!this.menu.visible) this.menu.showPause(this.inCourse());
     };
     this.input.onLockRefused = () => this.menu.say("The browser did not give the game the mouse. Click again.");
+    // an uncaught error anywhere: noted with its stack, and the player offered a report to copy (once, not per error)
+    this.errors.install();
+    this.errors.onFirst = (e) => showErrorNotice(e.message, () => this.diagnostics());
     this.applySettings(this.settings);
     this.enterLab();
     window.addEventListener("keydown", (e) => {
       // Escape with a controller in play (no pointer lock to end): the pause menu
       if (e.code === "Escape" && this.input.padPlaying) this.input.unlock();
       if (e.code === "F1") this.keyHints = !this.keyHints;
+      if (e.code === "F3") this.perf.toggle();
       void e;
     });
   }
@@ -239,6 +246,17 @@ export class Game {
   /** the last finished race's report, for the coach */
   private lastRun: RunReport | null = null;
 
+  /** frame times, uncaught errors and the F3 overlay: what goes into a player's diagnostics */
+  private readonly frames = new FrameStats();
+  readonly errors = new ErrorLog();
+  private readonly perf = new PerfOverlay();
+
+  /** the report a player copies for a bug: the build, browser, GPU, settings, place, errors and frame times, redacted */
+  diagnostics(): string {
+    const gl = this.renderer.gl;
+    return JSON.stringify(diagnostics({ gl: gl.getContext(), info: gl.info, settings: this.settings, place: this.region?.id ?? null, frames: this.frames, errors: this.errors.errors }), null, 2);
+  }
+
   /** read-only numbers for the test tools, which cannot import the game's modules from a production build */
   readonly debug = {
     /** the boxes in the collision now */
@@ -357,6 +375,8 @@ export class Game {
   private frame(t: number): void {
     // a long hitch is one 0.1 s frame, not a leap across the map
     const dt = Math.min(0.1, Math.max(0, (t - this.lastFrame) / 1000));
+    // (the real frame time, before the clamp: a hitch the clamp hides from the physics is still a hitch on screen)
+    if (this.lastFrame > 0) this.frames.push(t - this.lastFrame);
     this.lastFrame = t;
     if (dt <= 0) return;
     this.fpsAvg += (1 / dt - this.fpsAvg) * 0.05;
@@ -445,6 +465,7 @@ export class Game {
     this.audio.update(this.now, dt, this.player, this.camera);
     this.hud.draw(this.hudState());
     this.renderer.render();
+    this.perf.update(t / 1000, this.frames, this.renderer.gl.info);
     input.endFrame();
   }
 

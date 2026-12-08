@@ -395,3 +395,44 @@ h3 {
   font-size: 12px;
   white-space: pre-wrap;
 }
+
+/* support: the error notice, the copy box where the clipboard is refused, the F3 overlay */
+.support-notice {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 50;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid #ff6b5e;
+  border-radius: 8px;
+  background: var(--plate);
+  color: var(--text);
+}
+
+.support-notice p {
+  margin: 6px 0 10px;
+  font-size: 14px;
+  color: var(--dim);
+}
+
+.support-copy {
+  position: fixed;
+  inset: 10% 10%;
+  z-index: 60;
+  font: 12px monospace;
+}
+
+.perf-overlay {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 40;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #b8f5c8;
+  font: 12px/1.45 monospace;
+  pointer-events: none;
+}

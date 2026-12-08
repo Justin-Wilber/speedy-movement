@@ -10,6 +10,7 @@ import { leaderboards } from "../world/course/courses";
 import { fmt } from "./hud";
 import { savedKey, saveKey, type RunReport } from "../coach/report";
 import type { CoachAdvice } from "../coach/coach";
+import { copyText } from "./support";
 
 /** somewhere the menu can send you */
 export interface Place {
@@ -37,6 +38,8 @@ export interface MenuHooks {
   stats(): Array<[string, string]>;
   /** the last finished race, as the coach reads it */
   lastRun(): RunReport | null;
+  /** the diagnostics report, as JSON, for a bug report */
+  diagnostics(): string;
 }
 
 /** a DOM element, its attributes and its children, in one call */
@@ -347,7 +350,10 @@ export class Menu {
       this.showSettings();
     });
     const done = button("BACK", () => this.back(), "btn primary");
-    this.setBody(el("div", { class: "title small" }, el("h1", { text: "SETTINGS" })), bar, page, el("div", { class: "row" }, reset, done));
+    const diag = button("COPY DIAGNOSTICS", async () => {
+      diag.textContent = (await copyText(this.hooks.diagnostics())) ? "COPIED" : "SELECTED: PRESS CTRL+C";
+    });
+    this.setBody(el("div", { class: "title small" }, el("h1", { text: "SETTINGS" })), bar, page, el("div", { class: "row" }, reset, diag, done), el("p", { class: "small", text: "Copy diagnostics for a bug report: the game's version, your browser and graphics card, your settings and recent errors. No API key is ever included. F3 shows the performance overlay." }));
     this.where = "settings";
   }
 

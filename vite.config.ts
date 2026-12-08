@@ -1,4 +1,15 @@
 import { defineConfig, type Plugin } from "vite";
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+/** the build's version and commit, for the diagnostics a player can copy (src/game/diagnostics.ts) */
+const VERSION = (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version;
+let COMMIT = "unknown";
+try {
+  COMMIT = execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+} catch {
+  // not a git checkout (a downloaded zip): the report says so
+}
 
 /**
  * The Content Security Policy the shipped page carries: scripts only from the page's own origin, styles from it and
@@ -33,6 +44,10 @@ function csp(): Plugin {
 export default defineConfig({
   base: "./",
   plugins: [csp()],
+  define: {
+    __APP_VERSION__: JSON.stringify(VERSION),
+    __APP_COMMIT__: JSON.stringify(COMMIT),
+  },
   build: {
     target: "es2022",
     sourcemap: true,

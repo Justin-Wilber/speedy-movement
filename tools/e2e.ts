@@ -22,7 +22,7 @@ const results: Check[] = [];
 const ONLY = (process.env.E2E_ONLY ?? "").split(",").filter(Boolean);
 /** the longest a section may take: the city downloads in two of them, and CI's browsers draw in software */
 const SECTION_LIMIT_S = Number(process.env.E2E_SECTION_LIMIT ?? 300);
-const SECTIONS = ["start", "lab", "training", "therun", "menu", "city", "rush", "coach", "lifecycle"];
+const SECTIONS = ["start", "lab", "training", "therun", "menu", "city", "rush", "coach", "support", "lifecycle"];
 
 /** a little of the game's own state, read in the page (the Game is window.speedy; its private fields are read as data) */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,7 +74,10 @@ async function section(browser: Browser, url: string, name: string): Promise<voi
   await page.setViewport({ width: 1280, height: 720 });
   page.setDefaultTimeout(0);
   const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(`pageerror: ${(e as Error).message}`));
+  page.on("pageerror", (e) => {
+    // (the support section raises one uncaught error on purpose)
+    if (!(name === "support" && /planted fault/.test((e as Error).message))) errors.push(`pageerror: ${(e as Error).message}`);
+  });
   // E2E_VERBOSE=1 (set in CI): every console line and page error, live, so a log shows what the page was doing
   if (process.env.E2E_VERBOSE) {
     page.on("console", (m) => console.log(`   [page ${m.type()}] ${m.text().slice(0, 300)}`));
@@ -83,7 +86,7 @@ async function section(browser: Browser, url: string, name: string): Promise<voi
   page.on("console", (m) => {
     // (the coach section's 401 is its own stand-in refusing a key on purpose)
     // (the start section's policy checks log the browser's own refusals on purpose)
-    const expected = (name === "coach" && /status of 401/.test(m.text())) || (name === "start" && /Content Security Policy|Refused to/.test(m.text()));
+    const expected = (name === "coach" && /status of 401/.test(m.text())) || (name === "support" && /planted fault/.test(m.text())) || (name === "start" && /Content Security Policy|Refused to/.test(m.text()));
     if (m.type() === "error" && !/favicon|404/.test(m.text()) && !expected) errors.push(`console: ${m.text()}`);
   });
   const check = (n: string, ok: boolean, detail = "") => results.push({ section: name, name: n, ok, detail });
@@ -356,6 +359,23 @@ const RUN: Record<string, (t: Driver, check: CheckFn) => Promise<void>> = {
     answer = "401";
     await t.click("ASK THE COACH");
     check("a refused key says what to do", await t.until("/API key was not accepted/.test(document.querySelector('.coach-error')?.textContent ?? '')", 20_000), await t.get(() => document.querySelector(".coach-out")?.textContent ?? ""));
+  },
+
+  async support(t, check) {
+    await t.click("MOVEMENT LAB");
+    await t.until(`${S}.region?.id === "lab"`);
+    // a key the player saved for the coach, and an uncaught error that quotes it: neither may reach a report
+    await t.run(`(() => { localStorage.setItem("speedy.coach.key", "sk-ant-e2e-secret-123"); setTimeout(() => { throw new Error("planted fault while calling with sk-ant-e2e-secret-123"); }, 0); })()`);
+    check("an uncaught error raises the notice, with a way to copy a report", await t.until("/Something went wrong/.test(document.querySelector('.support-notice')?.textContent ?? '') && /COPY DIAGNOSTICS/.test(document.querySelector('.support-notice')?.textContent ?? '')", 5000));
+    const report = JSON.parse((await t.run(`${S}.diagnostics()`)) as string);
+    check("the report names the build, the browser's GPU and the place", /^\d+\.\d+\.\d+$/.test(report.build?.version) && report.build?.commit !== "dev" && typeof report.gpu === "string" && report.place === "lab", JSON.stringify(report.build));
+    check("the report carries the error and frame-time percentiles", /planted fault/.test(report.errors?.[0]?.message ?? "") && report.frames?.frames > 0 && report.frames?.p99 >= report.frames?.p50, JSON.stringify(report.frames));
+    check("no API key reaches the report, even one quoted in an error", !JSON.stringify(report).includes("sk-ant-e2e-secret-123"));
+    // F3: the performance overlay, live
+    await t.press("F3");
+    check("F3 shows the performance overlay with live numbers", await t.until("/FPS [0-9]+/.test(document.querySelector('.perf-overlay')?.textContent ?? '') && !document.querySelector('.perf-overlay').hidden", 3000), await t.get(() => document.querySelector(".perf-overlay")?.textContent?.split(String.fromCharCode(10))[0] ?? ""));
+    await t.press("F3");
+    check("F3 again hides it", await t.get(() => !!(document.querySelector(".perf-overlay") as HTMLElement | null)?.hidden));
   },
 
   async lifecycle(t, check) {
