@@ -38,6 +38,9 @@ expect(sim.p.pos.y).toBeCloseTo(2.0, 4);                // and puts you on top
 | `courses.test.ts` | training's JUMP and DOUBLE JUMP rooms pass with their move and not without; THE RUN's vent takes a slide and not a standing body; training waits on its first room |
 | `leaderboard.test.ts` | a finish goes in time order and says where it landed; the board keeps ten; a tie goes below the earlier time |
 | `rush.test.ts` | CITY RUSH's route: each gate's jump pad, ridden by the real controller against the full city's 145,029 boxes, lands you inside the gate; the start has room to stand |
+| `config.test.ts` | every config file meets the shared rules (a _note, notes as strings, numbers finite) and its schema; eight faults a hand-edit could make are each refused |
+| `diagnostics.test.ts` | frame-time percentiles (a hitch the average hides), the error log, and redaction of credentials by field name and by look |
+| `history.test.ts` | every finish kept in order and cut; the best so far; a typical run as a median; the improvement only from twenty finishes |
 | `coach.test.ts` | the coach's report from a run (splits against the best and the finish, moves landed, misses grouped by reason); its brief explains every move name in the controller's source; its reply schema |
 | `stats.test.ts` | the career stats add up per frame, keep the top speed, count only landed moves, and list most-landed first |
 | `citydata.test.ts` | the city's binary parses to its meta's count; ropes, pads and spawns are inside the play area; every raised pad stands on a box |
@@ -65,13 +68,14 @@ and fresh browser storage, so none leans on another's leftovers.
 
 | Section | What it proves |
 | --- | --- |
-| `start` | the start screen offers the five places and the Settings, Leaderboards and Stats pages |
+| `start` | the start screen offers the five places and the Settings, Leaderboards and Stats pages; on the production build, the Content Security Policy refuses an `eval`, an injected inline script and a call to another host |
 | `lab` | sprint, slide, jump, double jump, dash and respawn on their keys; the speed trap; the tower's rope; the roof pad |
 | `training` | the first rooms pass on their moves; the ability is held back before the DASH room |
 | `therun` | the clock starts at the green line, and stops if you walk out mid-run |
 | `menu` | a setting applies and is saved; Back returns where you came from; the leaderboards and stats pages |
 | `city` | the city downloads, all 145,029 boxes mount, a district drop lands, and it plays |
-| `rush` | CITY RUSH run gate to gate, the finish card, and the time on its leaderboard |
+| `rush` | CITY RUSH run gate to gate, the finish card, the time on its leaderboard and in its history, and the Progress page's chart of it |
+| `support` | a real uncaught error raises the notice; the diagnostics carry the build, GPU, place, error and frame times, and not a planted API key; F3's overlay |
 | `coach` | with Anthropic's API stood in for in the browser: the coach before a race; after one, the report shown, the request sent (model, schema, fallback, the run's splits, the key's header), three tips shown, the same run not asked twice, a refused key explained |
 | `lifecycle` | a later choice wins over a city still downloading; the lab's collision and GPU memory unchanged after trips to the city; MOVEMENT LAB leaves a course |
 
@@ -108,3 +112,14 @@ the JS heap held after every visit; a screenshot of each place sits beside it. T
 A new check is proven by putting the bug back and watching it fail, then restoring the fix and watching it pass. The
 lifecycle checks and the hunt's leak check were each proven this way: a lab rebuilt on every visit takes the textures
 from 52 to 90 over two trips, and a city download that ignores a later choice leaves you in the city.
+
+## Performance budgets
+
+```bash
+npm run build && npm run budget
+```
+
+`tools/budget.ts` measures the build against `tools/budgets.json` (the entry script, the stylesheet, the chunks that
+load later, the city's data) and checks the coach's API client and schema library stay out of the entry chunk, each by
+a string only it contains. Proven by putting a static import of the coach into the entry: the entry went from 185.6 to
+212.2 KB of its 205 and the schema library was found in it, and the check failed on both.

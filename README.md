@@ -1,6 +1,7 @@
 # Speedy Movement
 
 ![CI](https://github.com/Justin-Wilber/speedy-movement/actions/workflows/ci.yml/badge.svg)
+![CodeQL](https://github.com/Justin-Wilber/speedy-movement/actions/workflows/codeql.yml/badge.svg)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
 ![three.js](https://img.shields.io/badge/three.js-r170-black)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
@@ -23,14 +24,18 @@ then tuned into its own faster profile, and it is covered by a headless test sui
 - **Three timed races with leaderboards:** guided Training, the THE RUN time trial and CITY RUSH, a checkpoint race
   over the city's roofs. Each keeps a top-ten leaderboard of your fastest finishes, with ranks from S to C, live splits
   against your best, and a ghost of your best run to race.
-- **Career stats:** distance run, time in the air, top speed, and a count of every named move you have landed.
+- **Career stats and a progress dashboard:** distance, air time, top speed and every named move landed, and every
+  finish on each race charted with your best-so-far line and how much faster you are than when you started.
 - **An AI coach:** finish a race and Claude reads it (your splits against your best, every move you landed, every miss
   with its cause) and gives back three tips tied to the rooms and gates where you lost time.
 - **A movement lab** of practice stations with a speed trap and a frame-by-frame superglide trainer, and **a 300 m city**
   of 145,000 surfaces to free-roam.
 - **Engineering you can check:** strict TypeScript, no engine, frame-rate-exact physics, and automated testing on
-  every push: unit tests of the physics, an end-to-end suite that plays the game in a real browser, and an automated
-  bug hunt that plays every place looking for faults nobody wrote a check for.
+  every push: unit tests of the physics, an end-to-end suite that plays the production build in a real browser, and an
+  automated bug hunt that plays every place looking for faults nobody wrote a check for.
+- **Run like a product:** a Content Security Policy proven in force by the tests, CodeQL scanning, Dependabot and a
+  dependency audit; every config file checked against a schema; performance budgets on what a player downloads; and,
+  for when something breaks, an error notice with a copyable, redacted diagnostics report and an F3 performance overlay.
 
 > Want to see the full, enhanced version running without installing anything? Ask Justin W.
 
@@ -121,9 +126,10 @@ npm run preview     # serve that build at http://localhost:4173/
 | `npm run build` | type-check, then a static production build in `dist/` |
 | `npm run preview` | serve the production build |
 | `npm test` | the unit tests (Vitest) |
-| `npm run e2e` | the end-to-end suite: the game played in headless Chrome; `E2E_ONLY=lab,rush` for some sections |
+| `npm run e2e` | the end-to-end suite: the game played in headless Chrome; `E2E_ONLY=lab,rush` for some sections, `E2E_SERVE=build` against the production build |
 | `npm run hunt` | the automated bug hunt: a seeded random player and a watchdog; `HUNT_SEED`, `HUNT_SECS` |
 | `npm run verify` | everything before a release: type-check, unit tests and the end-to-end suite |
+| `npm run budget` | after a build: what a player downloads, against the budgets in `tools/budgets.json` |
 | `npm run typecheck` | the TypeScript compiler, no output |
 | `npm run city:stats` | numbers about the city's layout, read off its baked data |
 
@@ -140,6 +146,7 @@ npm run preview     # serve that build at http://localhost:4173/
 | M | the city's districts, to drop into |
 | / | show or hide the key list |
 | Esc | menu and settings |
+| F3 | performance overlay: frame-time percentiles, draw calls, GPU and JS memory |
 
 Scroll down is bound to forward as well: each notch is one press, which is how a scroll-wheel tap-strafe works.
 
@@ -260,6 +267,14 @@ the air and its share, your top speed, and how many of each named move you have 
 slide jumps, wall runs and the rest; a miss or a penalty does not count). It saves every few seconds and when you
 leave, and a private window or blocked site data costs the stats, never the game.
 
+### Progress
+
+![Progress](docs/images/progress.jpg)
+
+The leaderboard says what your best is; the **PROGRESS** page says whether you are getting better. Every finish on
+each race is kept, and each race gets four numbers (attempts, best, a typical run now, and how much faster that is
+than your first ten) and a chart of every attempt with your best-so-far line over it.
+
 ### The AI coach
 
 Finish THE RUN or CITY RUSH and open **COACH** (start screen or pause menu). The page shows the run it is about to
@@ -332,6 +347,45 @@ The coach is a small, production-shaped LLM integration, built the way one would
   request the page really sends (model, schema, fallback, the run's splits, where the key goes), returns a reply, and
   then a 401, and checks what the player sees for each.
 
+### Security
+
+The page is static, with no server and no accounts; everything it keeps stays in the player's browser.
+[SECURITY.md](SECURITY.md) lists what is kept, what is sent where, and how to report a problem.
+
+- **Content Security Policy** on the shipped page: scripts only from the page's own origin, no `eval`, no inline
+  script, network calls only to its own files and Anthropic's API. The end-to-end suite runs against the production
+  build and proves the policy is in force: it tries an `eval`, an injected inline script and a call to another host,
+  and the browser must refuse each.
+- **No HTML from data:** every element of the menus is built with `textContent`; nothing stored or returned by the API
+  is ever parsed as HTML.
+- **Supply chain:** CI fails on any known high or critical advisory in the shipped packages, Dependabot proposes
+  updates weekly, and GitHub CodeQL scans the code on every push.
+
+### Config contracts
+
+Every number the game plays by lives in `src/config/*.json`, and a typo there would compile, load, and play wrong. So
+each file has a contract (`src/config/schemas.ts`, Zod) with its invariants (crouching lower than standing, no key on
+two actions, rank times rising, every number finite), checked on every push with the file, field and reason named on
+failure. Each contract is proven by eight faults a hand-edit could make, each of which it must refuse. The schemas are
+for the tests only: the game's bundle does not carry them.
+
+### Supportability
+
+When something goes wrong, the player gets a notice instead of a silent failure: what happened, that the game may
+carry on, and **COPY DIAGNOSTICS**. The report is what a developer needs first: version and commit, browser and GPU,
+settings, where the player was, the recent errors with their stacks, GPU memory, and frame times as percentiles
+(an average hides the hitches a player feels). It is redacted before it leaves: a credential is removed by its field's
+name at any depth and by its look anywhere, so an API key quoted inside an error message never appears. **F3** shows a
+live performance overlay with the same numbers.
+
+### Performance budgets
+
+After every CI build, `tools/budget.ts` measures what a player downloads against `tools/budgets.json`: the entry
+script that stands between opening the page and the start screen, the stylesheet, the code that loads later, and the
+city's data. It also checks that the coach's API client and schema library stay out of the first download; a single
+careless static import would add about 27 KB compressed to every first visit, and the check was proven against exactly
+that mistake.
+
 ### Rendering and feel
 
 A gradient sky dome with its sun or moon, filmic tone mapping, soft shadows
@@ -359,10 +413,11 @@ The courses are proved on their real geometry: a jump gets onto training's JUMP 
 its DOUBLE JUMP ledge while two do; standing does not fit through THE RUN's vent and a slide does; each of CITY RUSH's jump pads, ridden against the full
 city, lands inside its gate.
 
-**End-to-end.** `tools/e2e.ts` builds the game with Vite, opens it in headless Chrome and plays it, one section per
-place: the start screen, every move on its real key, Training's rooms, THE RUN's clock, the menus and saved settings,
-the city's download, CITY RUSH run gate to gate onto its leaderboard, and the AI coach against a stand-in for
-Anthropic's API that checks what the page sends. It also guards the faults past bug hunts
+**End-to-end.** `tools/e2e.ts` serves the game (in CI, the production build) and plays it in headless Chrome, one
+section per place: the start screen and its Content Security Policy, every move on its real key, Training's rooms,
+THE RUN's clock, the menus and saved settings, the city's download, CITY RUSH run gate to gate onto its leaderboard and
+the Progress chart, the AI coach against a stand-in for Anthropic's API that checks what the page sends, and the error
+notice and redacted diagnostics after a real uncaught error. It also guards the faults past bug hunts
 found (a GPU leak on every return to the lab, a slow download overriding a later choice), and each of those checks was
 proven by putting its bug back and watching it fail. Waits are polled, never slept, so it passes the same on a
 desktop GPU and in CI's software-rendered browser.
@@ -391,10 +446,11 @@ src/
   audio/       the synthesised sound
   ui/          the HUD, the menus, the settings, the superglide trainer
   coach/       the AI coach: the run's report, and the request to Claude
-  config/      every gameplay number, each file with a _note saying why
+  config/      every gameplay number, each file with a _note saying why, and the schemas they must meet
 public/city/   the city's baked layout
 tests/         the headless suite
-tools/         command-line tools: the end-to-end suite, the bug hunt, the route generator, city stats
+tools/         command-line tools: the end-to-end suite, the bug hunt, the performance budgets, the route generator
+.github/       CI (tests, end-to-end, bug hunt, budgets), CodeQL, Dependabot
 docs/          architecture, the movement model, testing, decisions, the roadmap and the devlog
 ```
 
@@ -407,6 +463,7 @@ docs/          architecture, the movement model, testing, decisions, the roadmap
 - [docs/ROADMAP.md](docs/ROADMAP.md): every milestone, dated
 - [docs/adr](docs/adr): the decisions, each with its reason
 - [docs/devlog](docs/devlog): the working diary
+- [SECURITY.md](SECURITY.md): what the game keeps and sends, the defences, and how to report a problem
 - [CHANGELOG.md](CHANGELOG.md)
 
 ## Licence

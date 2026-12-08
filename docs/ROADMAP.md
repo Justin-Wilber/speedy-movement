@@ -110,6 +110,16 @@ Every shipped milestone, numbered in the order it landed, with its date. The dev
 | M57 | 2026-12-06 | Automated bug hunt: seeded random play, an in-page watchdog, a leak check; both browser suites in CI |
 | M58 | 2026-12-06 | The AI coach: a run report to Claude, structured tips back, tested against an API stand-in |
 
+## v1.4.0 (2026-12-07)
+
+| # | Date | Milestone |
+| --- | --- | --- |
+| M59 | 2026-12-07 | Security: CSP proven in force on the production build, CodeQL, Dependabot, dependency audit, SECURITY.md |
+| M60 | 2026-12-07 | Config contracts: a schema per config file, checked in CI |
+| M61 | 2026-12-07 | Supportability: error notice, redacted diagnostics, F3 performance overlay |
+| M62 | 2026-12-07 | Progress page: every finish charted |
+| M63 | 2026-12-07 | Performance budgets in CI |
+
 ## Next
 
 - A replay viewer for the ghost: scrub your best run and watch it from a free camera.

@@ -13,7 +13,7 @@ browser (`localStorage`):
 | Kept | Key | Sent anywhere |
 | --- | --- | --- |
 | settings and key bindings | `speedy.settings.v1` | no |
-| leaderboards and best runs | `speedy.board.*`, `speedy.best.*`, `speedy.ghost.*` | no |
+| leaderboards, best runs and every finish (for the Progress page) | `speedy.board.*`, `speedy.best.*`, `speedy.ghost.*`, `speedy.history.*` | no |
 | career stats | `speedy.stats.v1` | no |
 | the player's Anthropic API key, if they use the coach | `speedy.coach.key` | only to `api.anthropic.com`, as the request's credential, when the player asks the coach |
 
@@ -39,5 +39,7 @@ a shared computer, use **FORGET KEY** when done. The key never appears in the pa
 - **Dependencies.** CI fails on any known high or critical advisory in the packages the page ships
   (`npm audit --omit=dev`); Dependabot proposes updates weekly, each run through the full CI.
 - **Static analysis.** GitHub CodeQL scans the code on every push and weekly.
+- **Diagnostics are redacted.** The report a player copies for a bug passes through redaction first: a credential is
+  removed by its field's name at any depth and by its look anywhere, including inside an error message.
 - **Test tools cannot take the machine.** Under automation the game never requests the pointer or keyboard lock, so
   a test run cannot capture the mouse of the machine it runs on.

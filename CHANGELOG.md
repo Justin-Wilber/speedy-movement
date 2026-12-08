@@ -2,6 +2,17 @@
 
 All notable changes. Versions follow semantic versioning.
 
+## 1.4.0 (2026-12-07)
+
+- Security: a Content Security Policy on the shipped page, proven in force by the end-to-end suite on the production
+  build; CodeQL scanning; Dependabot; a dependency audit in CI; SECURITY.md
+- Config contracts: every config file checked against a schema with its invariants on every push
+- Supportability: an error notice with a copyable, redacted diagnostics report (also in Settings), and an F3
+  performance overlay with frame-time percentiles
+- A Progress page: every finish charted per race, with the best so far, a typical run now and the improvement
+- Performance budgets in CI on what a player downloads, and a check that lazy code stays out of the first download
+- CI's end-to-end suite runs against the production build
+
 ## 1.3.0 (2026-12-06)
 
 - The AI coach: after THE RUN or CITY RUSH, Claude reads the run (splits against the best, moves landed, misses with
